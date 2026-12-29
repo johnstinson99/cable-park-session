@@ -1,6 +1,6 @@
 /* Keeps an eye on the game from outside it: works even when game.js has died. */
 (() => {
-  const VER = '2026-12-29 u', t0 = performance.now(), ring = [], $ = id => document.getElementById(id), sec = () => ((performance.now() - t0) / 1000).toFixed(1), KEY = 'wake-diag', KEEP = 'wake-diag-old';
+  const VER = '2026-12-29 v', t0 = performance.now(), ring = [], $ = id => document.getElementById(id), sec = () => ((performance.now() - t0) / 1000).toFixed(1), KEY = 'wake-diag', KEEP = 'wake-diag-old';
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const state = () => { try { return window.__state ? window.__state() : 'game not started'; } catch (e) { return 'state failed: ' + e.message; } };
   let beats = 0, trouble = 0, lastBeat = performance.now(), prev = null, seen = {}; window.__frameAt = 0;
@@ -14,7 +14,7 @@
   document.addEventListener('visibilitychange', () => { log(document.hidden ? 'hidden' : 'visible'); window.__frameAt = lastBeat = performance.now(); });
   addEventListener('pagehide', () => save(true));
   setInterval(() => {                                              // once a second: is the page alive, and is the picture moving?
-    const n = performance.now(), gap = n - lastBeat; lastBeat = n; if (document.hidden || window.__covered) return;
+    const n = performance.now(), gap = n - lastBeat; lastBeat = n; if (document.hidden || window.__covered || $('splash')) return;
     if (gap > 2500) log('PAGE BLOCKED', (gap / 1000).toFixed(1) + ' s', gap > 4000 && n - t0 > 15000);
     else if (window.__frameAt && n - window.__frameAt > 2000) { log('PICTURE STOPPED', ((n - window.__frameAt) / 1000).toFixed(1) + ' s without a frame', true); try { window.__kick && window.__kick(); } catch (e) { log('kick failed', e.message); } }
     if (!(++beats % 5)) save(false);
