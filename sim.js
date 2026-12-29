@@ -421,16 +421,18 @@ class Sim {
         if (this.g > .7) { const r = this.res, q = r.seq || (r.seq = []); r.grabT[this.gk] = (r.grabT[this.gk] || 0) + dt; if (r.gNow !== this.gk) { r.gNow = this.gk; r.gFor = 0; } r.gFor += dt; if (r.gFor > .05 && q[q.length - 1] !== this.gk && q.length < 6) q.push(this.gk); }
         this.raW = !this.ral ? 0 : this.flT > 0 ? .22 : smooth(0, .34, this.pt) * smooth(.16, .66, this.air());
         this.res.peak = Math.max(this.res.peak, this.y);
-        const tp = R.top(this.x); if (this.wall && tp != null && this.y < tp && this.vy < 0 && Math.abs(this.z) < .42) { this.wall = this.olly = false; this.res = this.resF || this.res; this.fl = this.flT = 0; this.thT = Math.round(this.th / (90 * D)) * 90 * D; this.lock(0, tp); this.res.wall = true; }        // not quite over: he comes down on the tube and rides it
+        const tp = R.top(this.x); if (this.wall && tp != null && this.y < tp && this.vy < 0 && Math.abs(this.z) < .95 && this.y > tp - .6) { this.wall = this.olly = false; this.res = this.resF || this.res; this.fl = this.flT = 0; this.thT = Math.round(this.th / (90 * D)) * 90 * D; this.lock(0, tp); this.res.wall = true; }        // not quite over: he comes down on the tube and rides it
         else if (!this.wall && !(this.cl && this.vy > 0) && tp != null && this.y < tp && Math.abs(this.z) < R.w / 2) { const fo = Math.abs(this.fl - Math.round(this.fl / (2 * Math.PI)) * 2 * Math.PI); if (fo > .85) this.bail('Came down on the kicker in the middle of a flip.'); else { this.slideOn(); this.phase = 'ramp'; this.hit = .4; this.hitT = 0; this.exited = false; this.ext = this.hopZ ? 0 : 1; this.hopZ = 0; } }
       }
+      /* thrown up by the curved side: coming down near the tech rail, he is drawn in over the top of it, unless he is steering on across */
+      if (this.wall && this.vy < .8 && this.x > .5 && this.x < R.L - .5 && Math.abs(this.z) < 1.5 && !(Math.abs(i.edge || 0) > .5 && i.edge * this.z > 0)) this.vz += clamp(40 * -this.z - 11 * this.vz, -26, 26) * dt;
       this.shy(dt); this.vx += (Tx - .5 * this.vx) / M * dt; this.vy += (Ty / M - G) * dt; this.vz += Tz / M * dt;
       if (this.hopZ) {                                                              // up first, then across once the board is above the edge
         const w = this.wide ? R.w / 2 + .1 : .34, lim = this.wide ? Math.max(0, R.w / 2 - .45) : 0, clear = this.y > Math.max(this.hopY, R.top(clamp(this.x + .75, 0, R.L)) || 0) + (this.wide ? .12 : .06) || (this.vy < 0 && !this.wide), to = this.hopZ * (clear ? lim : Math.max(w + .28, Math.min(Math.abs(this.z), w + .55)));
         const tl = Math.max(.07, (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 2 * 8.9 * (this.y - this.hopY)))) / 8.9), want = clamp((to - this.z) / (tl * (clear ? .6 : .4)), -6, 6); this.vz += clamp((want - this.vz) * 16, -48, 48) * dt; if (this.vy < 0 && this.y < this.hopY - .1) this.hopZ = 0;
       } else if (!this.kick && !this.exited && this.x < R.L - .5 && !(R.box && this.x > 0 && Math.abs(this.z) < R.w / 2)) {                     // line assist: finish over the rail
         const z = (Math.abs(sn) > .3 ? -this.wantU(i) * nz : 0) + this.zt();
-        if (c.assist > 0 && (!this.loose || Math.abs(z - this.z) < (this.z * this.cz < 0 ? (this.wide ? R.w / 2 : 0) + 3 : 1.35))) this.vz += clamp(42 * (z - this.z) - 11 * this.vz, -15, 15) * c.assist * dt;
+        if (c.assist > 0 && (!this.loose || Math.abs(z - this.z) < (this.z * this.cz < 0 ? (this.wide ? R.w / 2 : 0) + 3 : R.tech ? 2.3 : 1.35))) this.vz += clamp(42 * (z - this.z) - 11 * this.vz, -15, 15) * c.assist * dt;
       }
       if (R.sel && this.hop && this.x > 12.6 && this.vy < 1.8) this.vy -= 20 * dt;        // he brings the board down onto the side rail
       if (this.hop && this.x < R.L - .2) {                                            // a jump on the rail: he stays over it, and can turn or grab before he lands back on
@@ -443,7 +445,7 @@ class Sim {
       const xc = this.x, top = this.kick ? null : R.top(xc);
       if (top != null && (!this.exited || (this.hop && this.pt > .12 && this.vy < 0))) {     // hopping mid-rail and landing back on it counts
         const u = Math.abs(sn) > .5 && !R.box ? -this.z / nz : clamp(this.wantU(i), -.42, .42), hit = this.y - top - rocker(clamp(u, -.6, .6));
-        const over = Math.abs(sn) > .5 ? Math.abs(u) < .66 || !!R.box && Math.abs(this.z) < R.w / 2 : Math.abs(this.z) < (R.box ? R.w / 2 : .22);
+        const over = Math.abs(sn) > .5 ? Math.abs(u) < .66 || !!R.box && Math.abs(this.z) < R.w / 2 : Math.abs(this.z) < (R.box ? R.w / 2 + (R.tech ? .3 : 0) : .22);
         if (over && hit < 0) {
           if (R.bar && this.x < 3 && hit < -.25) R.bar = false; if (R.box) this.lock(u, R.top(xc));                                         // plastic: however he comes down on it, the board slides
           else if (hit < -.13) this.bail(this.vy > 0 ? 'Clipped the end on the way up. Pop a touch earlier.' : 'Came up short. Load for longer before you pop.');
@@ -527,8 +529,8 @@ if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1) && Math.abs(
       if (this.loose && !this.exited) return this.bail('You rode into the side of the kicker. Line up with the ramp, or jump clear of it.'); const g = Math.sign(this.z) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * Math.min(.05, R.w / 2 + .5 - z); return;                            // too tall to ride onto from here: he glances off the side and carries on
     }
     if (R.box) {                                        // plastic is forgiving: he slides on if he is nearly level with it, or glances off its side
-      if (on) return; const z = Math.abs(this.z), over = this.x > 0 && this.x < R.L - .1 && z < R.w / 2 + .1, gap = (R.top(clamp(this.x, 0, R.L)) || 0) - this.y; let hit = false; for (const s of [.68, 0, -.68]) { const v = mad(p[0], p[18], s); v[1] += .05; hit = hit || chk(v, .02); } if (!hit && ![[6, 8], [7, 9]].some(([a, b]) => chk(lerpV(p[a], p[b], .5), .04))) return;
-      if (over && gap < .40 && this.vy <= 1.5) return this.lock(0, R.top(this.x)); if (this.loose && !this.exited) return this.bail('You rode into the side of it. Line up with the ramp, or let go of Space to jump on.'); const g = Math.sign(this.z) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * 1.6 * DT; return;
+      if (on) return; const z = Math.abs(this.z), over = this.x > 0 && this.x < R.L - .1 && z < R.w / 2 + (R.tech ? .35 : .1), gap = (R.top(clamp(this.x, 0, R.L)) || 0) - this.y; let hit = false; for (const s of [.68, 0, -.68]) { const v = mad(p[0], p[18], s); v[1] += .05; hit = hit || chk(v, .02); } if (!hit && ![[6, 8], [7, 9]].some(([a, b]) => chk(lerpV(p[a], p[b], .5), .04))) return;
+      if (over && gap < (R.tech ? .65 : .40) && this.vy <= 1.5) return this.lock(0, R.top(this.x)); if (this.loose && !this.exited) return this.bail('You rode into the side of it. Line up with the ramp, or let go of Space to jump on.'); const g = Math.sign(this.z) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * 1.6 * DT; return;
     }
     if (on && this.g > .1) return;                       // reaching down for a grab is never what knocks him off
     if (on) {
