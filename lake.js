@@ -1,14 +1,14 @@
 /* The cable lake and the scored lap. No drawing here.
    Shapes were traced by eye from an aerial view (north up): 1 traced unit = 0.744 m. x = east, z = south, in metres from the island. */
 (function (root) {
-const { Sim, Pilot, TRICKS, DT, D, CABLE_H, KICKS, ramp, rail, nameTrick, lockU, BOXES } = root.Wake, U = .744, OX = 322, OY = 410, ROPE = 15, DECK = .42;
+const { thingHit, LINKS, RR, mad, Sim, Pilot, TRICKS, DT, D, CABLE_H, KICKS, ramp, rail, nameTrick, lockU, BOXES } = root.Wake, U = .744, OX = 322, OY = 410, ROPE = 15, DECK = .42;
 const m = ([x, y]) => [(x - OX) * U, (y - OY) * U], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const LAKE = [[46, 292], [46, 268], [60, 248], [85, 238], [125, 247], [160, 262], [200, 275], [245, 285], [290, 297], [330, 310], [375, 325], [420, 340], [465, 350], [505, 358], [538, 372], [563, 388], [588, 402], [606, 396], [632, 388], [656, 394], [674, 420], [676, 456], [660, 492], [628, 514], [596, 524], [568, 522], [545, 512], [510, 518], [485, 528], [462, 545], [440, 560], [425, 572], [405, 570], [385, 555], [355, 535], [330, 515], [300, 500], [265, 480], [235, 462], [205, 445], [175, 425], [150, 405], [125, 388], [105, 370], [88, 345], [76, 325], [60, 310]].map(m);
 const NORTH = [[25, 150], [50, 126], [130, 121], [220, 136], [300, 150], [380, 168], [450, 194], [520, 234], [590, 272], [640, 300], [636, 334], [585, 330], [520, 318], [450, 300], [380, 284], [330, 268], [270, 246], [220, 226], [170, 206], [120, 194], [60, 196]].map(m);
 const ISLAND = [[302, 398], [312, 390], [330, 393], [344, 404], [343, 422], [330, 436], [312, 436], [300, 420]].map(m);
 const FLOATS = [[[168, 317], [182, 344], [230, 366], [268, 382], [299, 396]], [[345, 428], [390, 447], [430, 459], [480, 458]]].map(l => l.map(m));
-/* six: the dock, then anticlockwise. The third stands out in the lake, the fourth further down the bank */
-const TOWERS = [[552, 408], [118, 278], [98, 328], [142, 386], [432, 535], [548, 468]].map(m), NT = TOWERS.length;
+/* six: the dock, then anticlockwise. The second stands in the water half way along the white walkway, the third on the bank behind it, the fourth further down the bank */
+const TOWERS = [[552, 408], [104, 284], [82, 322], [142, 386], [432, 535], [548, 468]].map(m), NT = TOWERS.length;
 /* anticlockwise from the dock, corners rounded */
 const PATH = (() => {
   const q0 = TOWERS[0], q1 = TOWERS[1], ql = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]), start = [q0[0] + (q1[0] - q0[0]) / ql * 17, q0[1] + (q1[1] - q0[1]) / ql * 17], P = [start, ...TOWERS.slice(1), TOWERS[0], start], r = .6, corners = [], pts = [], seg = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / .5); for (let i = 0; i < n; i++) pts.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
@@ -27,7 +27,7 @@ const onBank = (q, dd) => { const [x, z] = m(q); let b = null; LAKE.forEach((p, 
 /* cars parked nose to the water; the path the dog is walked along; places to lie in the sun: x, z, heading */
 const CARS = [[52, 285], [212, 449], [322, 510], [500, 520], [182, 268], [240, 284]].map(q => onBank(q, 6.5)), WALK = [[530, 367], [505, 358], [465, 350], [420, 340], [375, 325], [330, 310], [290, 297]].map(q => onBank(q, 3.9)), SUNNY = [[443, 336], [349, 531], [146, 402], [404, 336]].map(q => onBank(q, 7.2));
 /* the way round on foot, back to the dock: along the north bank, over the white walkway behind the far towers, along the south bank and over the white walkway by the dock. x, z, height, and it closes on itself at the dock */
-const WAY = [[96, 236], [80, 330]].map(m), ROUND = (() => {
+const WAY = [[88, 238], [62, 312]].map(m), ROUND = (() => {
   const near = p => { let b = 0, d = 1e9; LAKE.forEach((q, i) => { const e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < d) { d = e; b = i; } }); return b; }, U = p => [(p[0] - m([0, 0])[0]) / (m([1, 0])[0] - m([0, 0])[0]), (p[1] - m([0, 0])[1]) / (m([0, 1])[1] - m([0, 0])[1])];
   const shore = (a, b) => { const i = near(a), j = near(b), n = LAKE.length, f = (j - i + n) % n, step = f <= n / 2 ? 1 : -1, l = []; for (let k = i; k !== j; k = (k + step + n) % n) l.push(LAKE[k]); return l.slice(1).map(p => { const q = onBank(U(p), 2.9); return [q[0], q[1], .5]; }); }, P = (l, y) => l.map(q => [...m(q), y]);
   return [...P([[568, 398], [563, 381]], .95), ...P([[555, 377]], .5), ...shore(m([545, 372]), WAY[0]), [...WAY[0], .33], [...WAY[1], .33], ...shore(WAY[1], m([549, 515])), ...P([[549, 515], [578, 476], [588, 418]], .33), ...P([[588.8, 406]], .45), ...P([[588.8, 402], [568, 398]], .95)];
@@ -77,11 +77,19 @@ const cleanPark = p => { if (!Array.isArray(p)) return null; const one = c => /^
     const s = slot(l, c, w, at); if (s !== null && Math.abs(s - at) < 45) l.push({ c, w, s }); } return l.sort((a, b) => a.s - b.s); };
 /* the course as it is laid out at the real park, with more at the far end of the two long straights */
 const ORIGINAL = cleanPark([['k1', 'l', 46], ['claudiaF', 'r', 66], ['rooftop', 'l', 92], ['r14', 'r', 117], ['techrail', 'l', 146], ['k1', 'r', 160], ['k2', 'l', 184], ['pipe', 'r', 196], ['r14', 'l', 214], ['k2', 'r', 226], ['dancefloor', 'l', 250], ['r14', 'r', 258],
-  ['k3', 'r', 452], ['r14', 'l', 462], ['dancefloor', 'r', 494], ['k2', 'l', 502], ['r14', 'l', 548], ['poolgap', 'r', 560], ['k2', 'r', 690], ['k3', 'l', 690], ['r14', 'l', 782]].map(([c, w, s]) => ({ c, w, s })));
+  ['k3', 'r', 452], ['r14', 'l', 462], ['dancefloor', 'r', 494], ['k2', 'l', 502], ['r14', 'l', 548], ['poolgap', 'r', 560], ['k2', 'r', 690], ['k3', 'l', 690], ['r14', 'l', 782]].map(([c, w, s]) => ({ c, w, s: s > 400 ? s + 12 : s })));
 function setPark(p) {
   p = cleanPark(p) || ORIGINAL; STATIONS.length = 0; p.forEach((q, i) => { const w = q.w === 'l' ? 'in' : 'out', f = { ...WHAT[q.c], c: q.c, id: i, lane: w, s: q.s }; if ((q.c === 'claudia' || q.c === 'techrail') && w === 'out') f.b = q.c + 'L';        // the kicker side of a half Claudia and the curved side of the tech rail always face the running wire
     f.len = lenOf(q.c); f.s0 = q.s - f.len / 2; f.o = w === 'out' ? SIDE : -SIDE; STATIONS.push(f); }); return p; }
 setPark(ORIGINAL);
+
+/* everything solid that a rider could meet, in lake coordinates. Things that stand on the ground have floor set: there is no getting underneath */
+const SOLID = [], box = (x, z, ax, az, a, b, y0, y1, name, floor) => { SOLID.push({ x, z, ax, az, b: [a, b], y0, y1, name, floor, R: Math.hypot(a, b) }); }, run = (p, q, w, y0, y1, name) => { const dx = q[0] - p[0], dz = q[1] - p[1], n = Math.hypot(dx, dz); box((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, dx / n, dz / n, n / 2 + w * .3, w, y0, y1, name); }, ball = (x, y, z, r, h, name) => { SOLID.push({ x, y, z, r: [r, h], name, R: r }); };
+{ const L = [[588, 418], [578, 476], [549, 515]].map(m); run(L[0], L[1], 1.0, -.1, .34, 'the white walkway'); run(L[1], L[2], 1.0, -.1, .34, 'the white walkway'); run(WAY[0], WAY[1], 1.0, -.1, .34, 'the white walkway'); run(m([589, 404]), L[0], 1.2, .15, .45, 'the pontoon'); run(m([603, 391]), m([622, 396]), 1.3, .92, 1.04, 'the boardwalk'); run(m([622, 396]), m([676, 432]), 1.3, .92, 1.04, 'the boardwalk');
+  for (const [x, z] of [[562, 389], [568, 392], [575, 396], [582, 399], [590, 400], [597, 397], [577, 388], [567, 382]]) { const q = m([x, z]), t = -(x % 3), c = Math.cos(t), s = Math.sin(t); box(q[0], q[1], c, s, .85, .40, 1.61, 1.69, 'a table'); box(q[0], q[1], c, s, .85, .85, 1.34, 1.40, 'a table'); }
+  { const c = m([591, 382]), d = m([571, 374]); box(c[0], c[1], Math.cos(.15), -Math.sin(.15), 5, 3, .9, 3.9, 'the clubhouse', 1); box(d[0], d[1], Math.cos(.3), Math.sin(.3), 1.7, 1.5, .9, 3.4, 'the hut', 1); } for (const c of CARS) box(c[0], c[1], Math.cos(c[2]), Math.sin(c[2]), 2.2, .9, .4, 1.9, 'a car', 1); }
+/* the start dock, which is wider when there are more of you */
+const startDock = n => { const k = CORNERS[NT - 1], D = k.d2, a = AHEAD - (n - 1) * .62, o = START - 1.05 + 5.3; return { x: k.E[0] + D[0] * a - D[1] * o, z: k.E[1] + D[1] * a + D[0] * o, ax: D[0], az: D[1], b: [1.2 * (1 + (n - 1) * .56), 5.3], y0: .21, y1: DECK, name: 'the start dock', R: 7 + n }; };
 
 /* ---------- points ---------- */
 const held = r => !r.grab ? 0 : (r.grabs && r.grabs.length > 1 ? r.grabs : [r.grab]).reduce((a, g, i) => a + 70 + (i ? 90 : 0) + 260 * Math.min(1.6, (r.grabT || {})[g] || 0), 0);        // several grabs in one jump all count, with extra for each one after the first
@@ -148,7 +156,7 @@ class Lap extends Sim {
 
   /* team: which place he has on the dock and how many ride. Everyone hangs from the same carrier. Each rope is half a metre longer than the last, and he stands that much nearer the pulley, so all of them go tight at the same moment */
   constructor(cfg, goofy, team) {
-    super(cfg, 'fs', false); const i = team ? team.i : 0, reach = r => Math.sqrt(r * r - 8.2 * 8.2 - START * START); this.rope = ROPE + .5 * i; this.ahead = AHEAD + reach(ROPE) - reach(this.rope); this.rest = team ? (i - (team.n - 1) / 2) * 1.5 : 0; this.base = this.cfg; this.mir = goofy ? -1 : 1; this.s0 = 0; this.zf = 0; this.score = 0; this.bites = []; this.log = []; this.seen = {}; this.streak = 0; this.st = -1; this.flash = 0; this.lap = true; this.laps = 0; this.lane = 'out';
+    super(cfg, 'fs', false); this.crew = team ? team.n : 1; const i = team ? team.i : 0, reach = r => Math.sqrt(r * r - 8.2 * 8.2 - START * START); this.rope = ROPE + .5 * i; this.ahead = AHEAD + reach(ROPE) - reach(this.rope); this.rest = team ? (i - (team.n - 1) / 2) * 1.5 : 0; this.base = this.cfg; this.mir = goofy ? -1 : 1; this.s0 = 0; this.zf = 0; this.score = 0; this.bites = []; this.log = []; this.seen = {}; this.streak = 0; this.st = -1; this.flash = 0; this.lap = true; this.laps = 0; this.lane = 'out';
     this.epoch = 0; this.leg = 0; this.setLeg(); this.aimFor('out'); this.toDock(team ? 1.5 : .5);
   }
   /* the straight he is on: leg n leaves corner n-1 and ends at corner n, counting on through the laps */
@@ -163,6 +171,19 @@ class Lap extends Sim {
     if (X < 3.8 || X > 11.8 || Math.abs(wt) > 1.9 || this.y < 1 || this.y > 1.22 + Math.min(2.6, .30 + .32 * (n - 1))) return; if (this.gapN !== n) { this.gapN = n; this.gapB = 0; } if (this.gapB >= 1 + Math.floor(n / 3) || this.bites.length >= 9 || this.t - (this.bitT || -9) < .28) return;
     if (Math.random() > DT * [0, .9, 1.2, 1.7, 2.3, 3][Math.min(5, n)]) return; const shark = p === 2 || p === 3 && Math.random() < .4; let b = null; for (let k = 0; k < 12; k++) { b = [shark ? 1 : 0, Math.round((Math.random() * 1.7 - .85) * 100), Math.random() < .5 ? -1 : 1]; if (!this.bites.some(q => q[2] === b[2] && Math.abs(q[1] - b[1]) < 26)) break; }
     this.bites.push(b); this.gapB++; this.bitT = this.t; this.add(shark ? 'Shark bit a chunk out of your board' : 'Piranha bit a chunk out of your board', Math.round((shark ? 300 : 150) * (1 + .25 * (n - 1)) / 10) * 10, { again: 0, bonus: 0, hop: 1 });
+  }
+  /* the solid things near him, turned into his own directions */
+  things() {
+    const w = this.world(); if (!this.close || Math.hypot(w[0] - this.close.x, w[1] - this.close.z) > 3) { const d = this.dockAt || (this.dockAt = startDock(this.crew)); this.close = { x: w[0], z: w[1], l: [d, ...SOLID].filter(q => Math.hypot(q.x - w[0], q.z - w[1]) < q.R + 6.5) }; } if (!this.close.l.length) return null;
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), g = this.mir; return this.close.l.map(q => { const dx = q.x - w[0], dz = q.z - w[1], o = { ...q, x: this.x + dx * c + dz * s, z: this.z + (-dx * s + dz * c) * g }; if (q.b) { o.ax = q.ax * c + q.az * s; o.az = (-q.ax * s + q.az * c) * g; } return o; });
+  }
+  /* riding or in the air: does any of him, or the board, meet something solid? He leaves the start dock over its end, so that is let off until he is away */
+  meets() {
+    if (this.phase !== 'water' && this.phase !== 'air' || this.starting) return;
+    /* a feature he was not riding for is just as solid: if he runs into it, it becomes the one he is on */
+    if (!this.corner && !this.cl && !this.sub) { const o = (this.z + this.zf) * this.mir, k = Math.floor(this.S0 / TOTAL) * TOTAL; for (const f of STATIONS) { const x = this.S0 - k - f.s0; if (x < .1 || x > f.len - .4 || f.id === this.feature.id && !this.feature.none && Math.abs(f.s0 + k - this.s0) < 1) continue; const w = (f.k ? KICKS[f.k - 1].w : (BOXES[f.b] || { w: .4 }).w || 1) / 2; if (Math.abs(o - f.o) > w + .1) continue; if (this.feature.sub && this.feature.id === f.id) continue; const y = this.y, vy = this.vy, ph = this.phase, vx = this.vx; if (this.s3) this.s3 = 0; this.setFeature({ ...f, s0: f.s0 + k }, f.o > 0 ? 'out' : 'in'); this.aim = true; this.free = false; Object.assign(this, { y, vy, vx, phase: ph }); return; } }
+    const l = this.things(); if (!l) return; const p = this.pts, X = [...p.slice(1, 16), mad(p[0], p[18], .62), mad(p[0], p[18], -.62)]; for (const v of X.slice(15)) v[1] += .03; let h = null; const see = (v, r) => { if (!h) for (const q of l) { const d = thingHit([q], v, r); if (d && d[0] > .03) { h = q; return; } } };
+    X.forEach((v, i) => see(v, RR[i] * .8)); for (const [i, j, r] of LINKS) if (i < X.length && j < X.length) for (const t of [.33, .67]) see(X[i].map((a, c) => a + (X[j][c] - a) * t), r * .8); if (h) { this.chiV = 2.2; this.bail(`You rode into ${h.name}. Hold your edge on the cable side of it.`); }
   }
   /* the ground near a fallen rider, turned into his own directions */
   shore() { const w = this.world(), g = ground(w[0], w[1]); if (!g) return null; const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { ...g, nx: g.nx * c + g.nz * s, nz: (-g.nx * s + g.nz * c) * this.mir }; }
@@ -207,7 +228,7 @@ class Lap extends Sim {
   toDock(wait) {        // wait: seconds from the start until the carrier rounds the pulley and picks up his rope
     const k = CORNERS[NT - 1], y2 = Math.atan2(k.d2[1], k.d2[0]), a = this.ahead, c = wait * this.v0 - (k.se - k.sa); this.leg = 0; this.yaw = null; this.setLeg(); const y = this.yaw;
     this.corner = { ...k, sa: k.sa - TOTAL, se: k.se - TOTAL }; this.atStart = true; this.yaw0 = y + k.turn; this.yaw = y - Math.PI / 2; this.wp = [k.E[0] + k.d2[0] * a - k.d2[1] * START, k.E[1] + k.d2[1] * a + k.d2[0] * START]; this.sc = this.corner.sa - c; this.yr = 0; this.click = 0; this.gate = 1; this.slackest = 0;
-    Object.assign(this, { phase: 'dock', x: k.se - TOTAL + a - this.s0, y: DECK, z: this.mir * START - this.zf, vx: 0, vy: 0, vz: 0, load: 0, pushT: 0, th: 0, thT: 0, om: 0, handK: 0, lead: 1, chi: -.03, phi: 0, edge: 0, tight: 0, let: 0, u: 0, tip: 0, nol: false, clicked: 0, early: 0, dig: 0, pw: 0, left: 9, startGood: false, doll: null, hFree: null, exited: false, starting: false, slide: false, low: false, going: null, rock: 0, tail: 0, landT: 0, S: {}, vyB: 0, T: 0, hitT: 9 }); this.pts0 = null; this.dockPose();
+    Object.assign(this, { phase: 'dock', x: k.se - TOTAL + a - this.s0, y: DECK, z: this.mir * START - this.zf, vx: 0, vy: 0, vz: 0, load: 0, pushT: 0, th: 0, thT: 0, om: 0, handK: 0, lead: 1, chi: -.03, phi: 0, edge: 0, tight: 0, let: 0, u: 0, tip: 0, nol: false, clicked: 0, early: 0, dig: 0, pw: 0, left: 9, startGood: false, doll: null, hFree: null, how: '', trick0: null, lift: 0, fl: 0, exited: false, starting: false, slide: false, low: false, going: null, rock: 0, tail: 0, landT: 0, S: {}, vyB: 0, T: 0, hitT: 9 }); this.pts0 = null; this.dockPose();
   }
   /* the loose end of his rope hangs from the pulley until the carrier takes it round */
   dockPose() {
@@ -229,8 +250,8 @@ class Lap extends Sim {
   /* steer towards a sideways speed v, allowing for the pull of the rope */
   steer(v, k) { return clamp(((v - this.vz) * k + 2.4 * this.vz - this.T * (this.cz - this.z) / this.rope / 80) / 6.5, -1, 1); }
   lineEdge() {
-    /* a real rider steers for himself. Hands off, he holds the line he is on past a feature, whichever side of it that is. Only bending his knees with one straight in front of him lines the board up for the last metre or so */
-    if (this.loose && this.aim && !this.landT && this.x > -32 && this.x < this.rail.L + 3) { const x1 = this.wide ? -1 : this.takeoff(), z1 = this.wide ? 0 : this.sg * .62; if (!(this.load > 0 && this.x > -11 && this.x < x1 - .45 && Math.abs(this.z - z1) < (this.wide ? this.rail.w / 2 + .5 : 1.25))) { this.cut = null; return this.steer(0, 4); } }
+    /* a real rider steers for himself. Hands off, the rope gradually draws him back under the running wire. Nothing lines him up with a feature or takes him round one */
+    if (this.loose && this.aim && !this.landT && this.x > -32 && this.x < this.rail.L + 3) { this.cut = null; return this.steer(clamp((this.cz + this.rest * this.mir - this.z) * .22, -.85, .85), 2.5); }
     /* flat board: the rope draws him back under the running wire */
     if (!this.aim || this.landT || this.x < -15) { this.cut = null; return this.steer(clamp((this.cz + this.rest * this.mir - this.z) * .8, -1.9, 1.9), 2.5); }
     /* last few metres: if he is near enough to the feature he lines the board up with it */
@@ -257,24 +278,25 @@ class Lap extends Sim {
   dock(i) {
     /* CLICK: the carrier comes round and picks up his rope. BEND: knees and elbows. JUMP: with the pull, as the last of the slack goes.
        Weight on the nose as he goes makes it a nollie start: roll over the nose, tail up, push off the front leg */
-    if (!this.going) this.nol = !!i.nose; this.rock = clamp((this.rock || 0) + (this.going ? DT / .20 : this.nol ? (this.rock < .3 + .5 * this.load ? DT / .30 : 0) : -DT / .22), 0, 1);
-    { const r = this.rock * this.rock * (3 - 2 * this.rock); this.u = .56 * Math.min(1, r * 1.6); this.tip = -44 * D * r; this.y = DECK + .05 * (this.u / .71) ** 2; }        // up onto the nose, tail right off the boards
+    { const w = i.nose ? 'nollie' : i.flip ? 'flip' : i.rotL ? 'left' : i.rotR ? 'right' : ''; if (w && !this.going) this.how = w; } if (!this.going) this.nol = this.how === 'nollie'; /* one press picks the start, any time before the rope goes tight */ this.rock = clamp((this.rock || 0) + (this.going ? DT / .20 : this.nol ? (this.rock < .3 + .5 * this.load ? DT / .30 : 0) : -DT / .22), 0, 1);
+    { const r = this.rock * this.rock * (3 - 2 * this.rock); this.u = .56 * Math.min(1, r * 1.6); this.tip = -44 * D * r; this.y = DECK + .05 * (this.u / .71) ** 2 + (this.lift || 0); }        // up onto the nose, tail right off the boards
     this.t += DT; this.sc += this.v0 * DT; if (!this.clicked && this.sc >= this.corner.se) { this.clicked = this.t; this.ticks = (this.ticks || 0) + 1; }
-    this.load = clamp(this.load + (i.load ? DT / .32 : -DT / .25), 0, 1); this.dockPose();
+    this.load = clamp(this.load + (i.load ? DT / .32 : -DT / .25), 0, 1); this.dockPose(); { const p = this.pts, low = Math.min(p[0][1] - Math.abs(p[18][1]) * .62, p[0][1]); this.lift = this.nol ? 0 : clamp((this.lift || 0) + (DECK - low) * .5, 0, .12); }        // the board rests on the planks, not in them
     const h = this.pts[16], e = this.pts[17], hz = Math.sqrt(Math.max(0, this.rope * this.rope - (CABLE_H - h[1]) ** 2)), d = Math.hypot(e[0] - h[0], CABLE_H - h[1], e[2] - h[2]); this.slack = clamp(this.rope - d, 0, 9); if (!this.tight && this.clicked && d > this.rope - .12) this.tight = this.t;
     this.left = Math.max(0, (Math.sqrt(Math.max(0, hz * hz - (e[0] - h[0]) ** 2)) - (this.sc - this.corner.se)) / this.v0);      // seconds until it goes tight
         let jump = false; if (!this.going && this.was && !i.load && this.load > .3) { if (!this.tight && this.left > .42) this.early = this.t; else jump = true; } this.was = i.load;
+    if (this.how && !jump && !this.going && this.clicked && (this.tight || this.left < .05)) jump = true;        // a start he has asked for goes by itself as the rope comes tight
     /* a nollie finishes rocking over the nose first, then he springs off it */
     if (jump && this.nol) { this.going = { q: this.tight ? this.t - this.tight : -this.left }; jump = false; }
     if (this.going) { if (this.rock < 1 || (this.going.n = (this.going.n || 0) + 1) < 11) return; jump = true; }
     if (this.tight && i.load && this.load > .5 && !jump) {                   // stayed low: the rope slides him off the end of the dock
       Object.assign(this, { phase: 'air', starting: true, exited: true, slide: true, low: true, lowT: 0, vy: 0, vx: 2.6, y: DECK, pt: 0, thLock: 0, nol: false, startT: 0, startGood: false }); return; }
-    if (jump || this.tight) { const q = this.going ? this.going.q : this.tight ? this.t - this.tight : -this.left; if (jump) { if (this.nol) { this.y += this.u * Math.sin(-this.tip); this.tail = 1; } const good = Math.abs(q) < .2; this.phase = 'air'; this.starting = true; this.exited = true; this.vy = (this.nol ? 2.45 : 2.7) + (good ? .5 : 0); this.vx = good ? 3.4 : 2.4; this.pt = 0; this.load = 0; this.thLock = 0; this.startT = q; this.startGood = good; } else if (this.tight && this.t > this.tight + .6) { this.vx = 4.5; this.vy = .4; this.chiV = 2.2; this.bail('The rope went tight while you were standing up, and pulled you in. Bend your knees at the click, then jump, or stay low and slide.'); } }
+    if (jump || this.tight) { const q = this.going ? this.going.q : this.tight ? this.t - this.tight : -this.left; if (jump) { if (this.nol) { this.y += this.u * Math.sin(-this.tip); this.tail = 1; } const good = Math.abs(q) < .2; this.phase = 'air'; this.starting = true; this.exited = true; this.vy = (this.nol ? 2.45 : 2.7) + (good ? .5 : 0); if (this.how && !this.nol) { const v = this.how === 'flip' ? 5.0 : 4.0; this.vy = v; this.trick0 = { kind: this.how, t: 0, T: (v + Math.sqrt(v * v + 19.6 * DECK)) / 9.81 * .86 }; } this.vx = good ? 3.4 : 2.4; this.pt = 0; this.load = 0; this.thLock = 0; this.startT = q; this.startGood = good; } else if (this.tight && this.t > this.tight + .6) { this.vx = 4.5; this.vy = .4; this.chiV = 2.2; this.bail('The rope went tight while you were standing up, and pulled you in. Bend your knees at the click, then jump, or stay low and slide.'); } }
   }
   splash() {
     if (this.olly) { const r = this.res; super.splash(); if (this.phase === 'bail') return; this.res = this.resF; this.olly = false; this.exited = false; this.landT = 0; this.landO = this.t; if (Math.abs(Math.round(this.thT / Math.PI)) % 2) this.oddT = this.t; else { const n = Math.round(this.thT / (2 * Math.PI)); this.th -= n * 2 * Math.PI; this.thT = 0; this.handK += n; }
       const name = (this.sw ? 'Switch ' + nameTrick(r).toLowerCase() : nameTrick(r)), n = Math.abs(r.spin) / 180, again = this.seen[name] || 0; this.seen[name] = again + 1; const two = n > 0 && this.both(name); this.add(name, Math.max(10, Math.round(((n ? [0, 120, 300, 520][n] || 700 : r.wall ? 140 : 30) + (r.ral ? 380 + 420 * r.flips + 60 * n : 0) + 70 * Math.max(0, r.peak - .8) + (r.blind ? 80 : 0) + held(r)) / Math.pow(2, again) * (this.sw ? 1.3 : 1) * (two ? 1.5 : 1) / 10) * 10), { again, bonus: 0, two, res: r, olly: 1, held: r.grab ? r.grabT[r.grab] : 0, peak: r.peak }); if (this.oddT) { this.oddT = 0; this.flipStance(); } return; }
-    if (!this.starting) return super.splash(); const soft = this.slide; { const n = this.slide ? 'Slide start' : this.nol ? 'Nollie start' : 'Clean start', p = this.slide ? 20 : (this.nol ? 50 : 0) + (this.startGood ? 30 : 0); this.slide = false; if (p) this.add(n, p, { st: -1, again: 0, bonus: 0 }); }  Object.assign(this, { nol: false, going: null, rock: 0, tail: 0, starting: false, exited: false, phase: 'water', y: 0, hit: soft ? 0 : .7, hitT: 0, landT: 0, thT: 0, om: 0, vy: 0 }); }
+    if (!this.starting) return super.splash(); const soft = this.slide; { const q = this.trick0; if (q) { this.fl = 0; const n = Math.round(this.th / (2 * Math.PI)); this.th -= n * 2 * Math.PI; this.handK += n; } const n = this.slide ? 'Slide start' : q ? q.kind === 'flip' ? 'Back flip start' : '360 start' : this.nol ? 'Nollie start' : 'Clean start', p = this.slide ? 20 : (q ? q.kind === 'flip' ? 300 : 200 : this.nol ? 100 : 0) + (this.startGood ? 30 : 0); this.trick0 = null; this.how = ''; this.slide = false; if (p) this.add(n, p, { st: -1, again: 0, bonus: 0 }); }  Object.assign(this, { nol: false, going: null, rock: 0, tail: 0, starting: false, exited: false, phase: 'water', y: 0, hit: soft ? 0 : .7, hitT: 0, landT: 0, thT: 0, om: 0, vy: 0 }); }
   again() { this.corner = null; this.atStart = false; this.settle = false; this.flash++; this.aim = false; this.aimFor(this.lane); this.toDock(.5); }          // missed the start: straight back to the dock
   next() { if (this.s3) return; if (Math.abs(Math.round(this.thT / Math.PI)) % 2) this.flipStance(); this.aim = false; this.aimFor(this.lane, Math.max(this.S0, this.s0 + this.feature.len + .1)); }
   /* different tricks one straight after another are worth more: each has to begin within three seconds of landing the last. A small plain hop between them neither counts nor breaks the chain */
@@ -288,6 +310,7 @@ class Lap extends Sim {
     /* a slide start is never a jump: he stays down on bent knees into the water, and only stands up once he is riding */
     if (this.low) { if (this.phase === 'water' && !this.lowT) this.lowT = this.t; if (this.lowT && this.t > this.lowT + .9 && !i.load) { this.low = false; } i = { ...i, load: false }; }
     if (this.phase === 'dock') { this.done = false; return this.dock(i); }
+    { const q = this.trick0; if (q && this.starting && this.phase === 'air') { q.t += DT; const k = Math.min(1, q.t / q.T), a = 2 * Math.PI * (k * k * (3 - 2 * k) * .5 + k * .5); if (q.kind === 'flip') this.fl = a; else { this.th = this.thT = (q.kind === 'left' ? 1 : -1) * a; this.om = 0; } } }
     if (this.starting || this.S0 < 8) i = { ...i, rotL: false, rotR: false, flip: false, grab: null };
     this.loose = !!i.loose; this.sideNow(); this.free = this.phase === 'water' && (this.x < (this.aim ? -19 : 30) || this.landT > 0 || this.S0 < 8);
     const wet = this.phase === 'water', far = wet && (this.x < -15 || this.landT > 0 || !this.aim), carve = far || (wet && this.x < -6 && !i.load && !this.pushT);
@@ -310,8 +333,8 @@ class Lap extends Sim {
       else { s.t += DT; const q = Math.min(1, s.t / .95), a = 2 * Math.PI * q * q * (3 - 2 * q); this.th += s.d * (a - s.a); s.a = a; this.thT = this.th; i = { ...i, load: false, rotL: false, rotR: false, auto: false, turn: 0, edge: .24 * Math.sign(this.z + this.zf || 1) }; this.hold = 0; if (Math.abs(this.z + this.zf) > 1.5) this.vz += (-1.6 * Math.sign(this.z + this.zf) - this.vz) * Math.min(1, 3.2 * DT);
         if (q >= 1) { this.s3 = 0; const n = Math.round(this.th / (2 * Math.PI)); this.th -= n * 2 * Math.PI; this.handK += n; this.thT = 0; const name = `${s.sw ? 'Switch surface' : 'Surface'} ${s.d > 0 ? 'frontside' : 'backside'} 360`, k = this.seen[name] || 0, two = this.both(name); this.seen[name] = k + 1; this.add(name, Math.max(10, Math.round(220 * (s.sw ? 1.3 : 1) * (two ? 1.5 : 1) / Math.pow(2, k) / 10) * 10), { again: k, bonus: 0, two, hop: 1, res: { spin: 360 * s.d, flips: 0, peak: 0, path: [], s3: 1 } }); } } }
     /* not loading means not hitting it: he pulls out and rides past */
-    if (this.phase === 'water' && !this.corner && !this.wide && !this.landT && i.auto && !i.load && !this.pushT && this.x > this.lineX() - .4 && this.x < 1 && (!i.loose || Math.abs(this.z) < .7)) this.vz += (this.sg * 2.6 - this.vz) * Math.min(1, 10 * DT);
-    this.sideKick(); const x0 = this.x, z0 = this.z; super.step(i); this.done = false; this.overClaudia(i); this.nibble(); if (this.cl && this.cl.lock) this.techWait = (this.techWait || 0) + 1; else this.techWait = 0; if (this.techWait > 2) this.onTech();
+    if (this.phase === 'water' && !this.corner && !this.wide && !this.landT && i.auto && !i.load && !this.pushT && this.x > this.lineX() - .4 && this.x < 1 && !i.loose) this.vz += (this.sg * 2.6 - this.vz) * Math.min(1, 10 * DT);
+    this.sideKick(); const x0 = this.x, z0 = this.z; super.step(i); this.done = false; this.meets(); this.overClaudia(i); this.nibble(); if (this.cl && this.cl.lock) this.techWait = (this.techWait || 0) + 1; else this.techWait = 0; if (this.techWait > 2) this.onTech();
     if (this.hopped) { const q = this.hopped, n = (this.sw ? 'Switch rail hop' : 'Rail hop') + (q.spin ? (q.spin > 0 ? ' front ' : ' back ') + Math.abs(q.spin) : '') + (q.grab ? ' ' + (q.grabs.length ? q.grabs : [q.grab]).map(g => ({ indy: 'indy', stale: 'stalefish', method: 'method', tailg: 'tail grab', noseg: 'nose grab' })[g]).join(' to ') : ''), a = this.seen[n] || 0; this.seen[n] = a + 1; this.hopped = null;
       this.add(n, Math.max(10, Math.round((60 + 70 * q.h + Math.abs(q.spin) / 90 * 90 + (q.grab ? 90 + 260 * Math.min(1.2, q.held) : 0)) * (this.sw ? 1.3 : 1) / Math.pow(2, a) / 10) * 10), { again: a, bonus: 0, held: q.held, hop: 1 }); } if (this.corner) this.cornerAfter(x0, z0);
     if (this.rail.sel && this.phase === 'rail' && this.x > 11.5 && !this.rail.paid) { this.rail.paid = true; this.add('Pool gap to ' + (this.rail.sel < 0 ? 'left' : 'right') + ' rail', 300, { again: 0, bonus: 0, hop: 1 }); }
@@ -346,5 +369,5 @@ class LapPilot {
     if (g && s.phase === 'water' && !s.landT && !s.starting && !s.rev) { const d = g.s0 - s.S0, sd = Math.sign(g.f.o), o = (s.z + s.zf) * s.mir * sd; if (d > 14 && d < 24 + (SIDE - o) * 2.3 && o < SIDE) i.turn = sd * s.mir; } return i;
   }
 }
-root.Lake = { ground, setShore, TERRACE, WAY, CARS, WALK, ROUND, SUNNY, clearBank, CORNERS, cornerHint, LAKE, NORTH, ISLAND, FLOATS, TOWERS, PATH, TOTAL, along, place, STATIONS, ORIGINAL, WHAT, HOME, LEGS, MOST, slot, squeeze, lenOf, cleanPark, setPark, SIDE, START, AHEAD, DECK, Lap, LapPilot, U, OX, OY, m, points };
+root.Lake = { SOLID, ball, box, startDock, ground, setShore, TERRACE, WAY, CARS, WALK, ROUND, SUNNY, clearBank, CORNERS, cornerHint, LAKE, NORTH, ISLAND, FLOATS, TOWERS, PATH, TOTAL, along, place, STATIONS, ORIGINAL, WHAT, HOME, LEGS, MOST, slot, squeeze, lenOf, cleanPark, setPark, SIDE, START, AHEAD, DECK, Lap, LapPilot, U, OX, OY, m, points };
 })(typeof window === 'undefined' ? globalThis : window);
