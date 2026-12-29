@@ -55,6 +55,15 @@ const ROOM = [{ l: 43, r: 24, hi: 14 }, null, { l: 17, hi: 15 }, { l: 16, r: 25,
 function slot(list, c, w, s) {
   const h = lenOf(c) / 2, mine = list.filter(q => q.w === w); let b = null; for (const g of LEGS) for (let q = Math.ceil(g[w] + h); q <= g.hi - h; q++) { if (b !== null && Math.abs(q - s) >= Math.abs(b - s)) continue; if (mine.every(o => Math.abs(o.s - q) >= h + lenOf(o.c) / 2 + GAP)) b = q; } return b;
 }
+/* put one down as near to s as it can go, in line order with the others on that side, and move the others along just enough to make room. Gives the whole new list and where it went, or null if that straight is full */
+function squeeze(list, c, w, s) {
+  const h = lenOf(c) / 2; let g = null, far = 1e9; for (const q of LEGS) { if (q.hi - h < q[w] + h) continue; const d = Math.max(q[w] + h - s, s - q.hi + h, 0); if (d < far) { far = d; g = q; } } if (!g || far > 30) return null;
+  const here = list.filter(q => q.w === w && q.s > g.s && q.s < g.e).sort((a, b) => a.s - b.s), rest = list.filter(q => !here.includes(q)), L = here.filter(q => q.s <= s), R = here.filter(q => q.s > s), gap = (a, b) => lenOf(a) / 2 + lenOf(b) / 2 + GAP;
+  let lo = Math.ceil(g[w] + (L[0] ? lenOf(L[0].c) / 2 : h)); L.forEach((q, i) => { lo = Math.ceil(lo + gap(q.c, L[i + 1] ? L[i + 1].c : c)); });
+  const T = [...R].reverse(); let hi = Math.floor(g.hi - (T[0] ? lenOf(T[0].c) / 2 : h)); T.forEach((q, i) => { hi = Math.floor(hi - gap(q.c, T[i + 1] ? T[i + 1].c : c)); });
+  if (lo > hi) return null; const at = { c, w, s: clamp(Math.round(s), lo, hi) }, out = [...rest, at]; let p = at; for (const q of [...L].reverse()) { p = { ...q, s: Math.min(q.s, Math.floor(p.s - gap(p.c, q.c))) }; out.push(p); } p = at; for (const q of R) { p = { ...q, s: Math.max(q.s, Math.ceil(p.s + gap(p.c, q.c))) }; out.push(p); }
+  return { at, list: out.sort((a, b) => a.s - b.s) };
+}
 /* anything can arrive from storage or from a friend, so only known features and sensible numbers get through. Parks saved as nine pairs are turned into the new kind */
 const PAIRS = [[462, 372], [376, 349], [291, 326], [227, 308], [160, 362], [236, 411], [306, 455], [350, 483], [481, 507]], HOME = PAIRS.map(nearest);
 const cleanPark = p => { if (!Array.isArray(p)) return null; const one = c => /^r1[026]$/.test(c) ? 'r14' : c === 'claudiaL' ? 'claudia' : c, l = []; if (p.length === 9 && p.every(q => q && typeof q === 'object' && 'l' in q)) p = p.flatMap((q, i) => [{ c: q.l, w: 'l', s: HOME[i] + (+q.d || 0) }, { c: q.r, w: 'r', s: HOME[i] + (+q.d || 0) }]);
@@ -329,5 +338,5 @@ class LapPilot {
 }
 /* the white walkway across the far end, for walking back round. From the north bank to the south, behind the towers */
 const WAY = [[96, 236], [80, 330]].map(m);
-root.Lake = { ground, setShore, TERRACE, WAY, CARS, WALK, SUNNY, clearBank, CORNERS, cornerHint, LAKE, NORTH, ISLAND, FLOATS, TOWERS, PATH, TOTAL, along, place, STATIONS, ORIGINAL, WHAT, HOME, LEGS, MOST, slot, lenOf, cleanPark, setPark, SIDE, START, AHEAD, DECK, Lap, LapPilot, U, OX, OY, m, points };
+root.Lake = { ground, setShore, TERRACE, WAY, CARS, WALK, SUNNY, clearBank, CORNERS, cornerHint, LAKE, NORTH, ISLAND, FLOATS, TOWERS, PATH, TOTAL, along, place, STATIONS, ORIGINAL, WHAT, HOME, LEGS, MOST, slot, squeeze, lenOf, cleanPark, setPark, SIDE, START, AHEAD, DECK, Lap, LapPilot, U, OX, OY, m, points };
 })(typeof window === 'undefined' ? globalThis : window);

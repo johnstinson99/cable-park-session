@@ -1,6 +1,6 @@
 /* Keeps an eye on the game from outside it: works even when game.js has died. */
 (() => {
-  const VER = '2026-12-29 t', t0 = performance.now(), ring = [], $ = id => document.getElementById(id), sec = () => ((performance.now() - t0) / 1000).toFixed(1), KEY = 'wake-diag', KEEP = 'wake-diag-old';
+  const VER = '2026-12-29 u', t0 = performance.now(), ring = [], $ = id => document.getElementById(id), sec = () => ((performance.now() - t0) / 1000).toFixed(1), KEY = 'wake-diag', KEEP = 'wake-diag-old';
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const state = () => { try { return window.__state ? window.__state() : 'game not started'; } catch (e) { return 'state failed: ' + e.message; } };
   let beats = 0, trouble = 0, lastBeat = performance.now(), prev = null, seen = {}; window.__frameAt = 0;
