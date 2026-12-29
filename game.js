@@ -541,8 +541,10 @@ function thumb(k) {
     if (!o.load) { if (dy < 0) o.y0 = o.y; else o.y0 += dy * DT * .8; if (o.y - o.y0 > 34) { o.load = true; o.yb = o.y; buzz(8); } } else { o.yb = Math.max(o.yb, o.y); if (o.y < o.yb - 26) { o.load = false; o.y0 = o.y; } }
     if (o.load) k.load = true;
     /* bent and right in front of a feature: a fresh slide sideways sets up the turn, instead of steering */
-    const near = p === 'ramp' || !!sim.aim && sim.x > -12 && (sim.load > 0 || sim.pushT > 0) && (o.load || sim.pushT > 0); if (near && !o.near) { o.nx = o.x; o.turned = 0; } o.near = near;
-    if (near) { const n = o.x - o.nx; if (Math.abs(n) > 34 && !o.turned) o.turned = Math.sign(n); if (o.turned) k[o.turned < 0 ? 'edgeL' : 'edgeR'] = true; } else out.steer = Math.abs(dx) < 8 ? 0 : Math.sign(dx) * Math.min(1, (Math.abs(dx) - 8) / 44);
+    const near = p === 'ramp' || !!sim.aim && sim.x > -12 && (sim.load > 0 || sim.pushT > 0) && (o.load || sim.pushT > 0); const st = Math.abs(dx) < 8 ? 0 : Math.sign(dx) * Math.min(1, (Math.abs(dx) - 8) / 44); if (near && !o.near) { o.nx = o.x; o.turned = 0; o.cut = Math.abs(st) > .45 ? Math.sign(st) : 0; } o.near = near; if (!near) o.cut = 0;
+    /* already cutting in hard on an edge: he keeps it, bent or not, until the thumb comes back to flatten off */
+    if (o.cut && st * o.cut < .3) { o.cut = 0; o.nx = o.x; }
+    if (near && !o.cut) { const n = o.x - o.nx; if (Math.abs(n) > 34 && !o.turned) o.turned = Math.sign(n); if (o.turned) k[o.turned < 0 ? 'edgeL' : 'edgeR'] = true; } else out.steer = st;
     return out; }
   if (zone === 'bail') return out;
   const flips = zone === 'air' && ((lap ? sim.kick : !!tr().k) && !sim.olly || !!sim.ral), hop = zone === 'air' && sim.hop;
@@ -563,10 +565,12 @@ const tch = () => app.classList.contains('touch');
 /* arrows and dragging: steer on the water, turn the board in the air and on rails. Once he is crouched right in front of a feature they set up the turn instead */
 /* the same way twice, quickly, on the water: a 360. Keys and swipes both end up here */
 let dt_ = { d: 0, t: -9, was: 0 }; const twice = (L, R, ok) => { const d = L === R ? 0 : L ? 1 : -1, was = dt_.was; dt_.was = d; if (!ok || sim.t < dt_.t) { dt_.d = 0; dt_.t = sim.t; return 0; } if (!d || d === was) return 0; const hit2 = dt_.d === d && sim.t - dt_.t < .34; dt_.d = hit2 ? 0 : d; dt_.t = sim.t; return hit2 ? d : 0; };
+/* cutting in on an edge that was already held when he bent for the feature. It stays an edge until it is let go, and never turns into a spin at the lip */
+let CUT = 0, nearWas = false; const cutting = (near, wet, way) => { if (near && !nearWas) CUT = way; if (way !== CUT || !near && wet) CUT = 0; nearWas = near; return CUT !== 0; };
 const GKS = ['indy', 'stale', 'method', 'tailg', 'noseg']; let gHeld = {}, gLast = '';
 const rawInput = () => {
-  const k = { ...hit, ...Object.fromEntries(Object.entries(keysNow()).filter(q => q[1])) }, T = tch(), drag = T ? thumb(k).steer : 0, pool = onPool(), wet = sim.phase === 'water' || pool, near = wet && !pool && !!sim.aim && sim.x > -12 && (sim.load > 0 || sim.pushT > 0), steer = wet && !near, m = gof() ? -1 : 1;
-  const L = k.edgeL || drag < -.45, R = k.edgeR || drag > .45, e = steer ? ((k.edgeR ? 1 : 0) - (k.edgeL ? 1 : 0) || drag) * m : 0, tl = !!(k.rotL || (L && !steer)), tr_ = !!(k.rotR || (R && !steer));
+  const k = { ...hit, ...Object.fromEntries(Object.entries(keysNow()).filter(q => q[1])) }, T = tch(), drag = T ? thumb(k).steer : 0, pool = onPool(), wet = sim.phase === 'water' || pool, near = wet && !pool && !!sim.aim && sim.x > -12 && (sim.load > 0 || sim.pushT > 0), way = (k.edgeR ? 1 : 0) - (k.edgeL ? 1 : 0) || (Math.abs(drag) > .3 ? Math.sign(drag) : 0), cut = cutting(near, wet, way), steer = wet && (!near || cut), m = gof() ? -1 : 1;
+  const L = k.edgeL || drag < -.45, R = k.edgeR || drag > .45, e = steer ? ((k.edgeR ? 1 : 0) - (k.edgeL ? 1 : 0) || drag) * m : 0, tl = !!(k.rotL || (L && !steer && !cut)), tr_ = !!(k.rotR || (R && !steer && !cut));
   let sp = lap && steer ? twice(!!k.edgeL, !!k.edgeR, sim.phase === 'water' && !k.load) : 0; let half = 0; if (TH.spin) { if (lap && sim.phase === 'water') half = TH.spin; TH.spin = 0; }
   return { loose: lap && !pilot, spin: sp * m, half: half * m, auto: e === 0 && wet && !sim.exited, edge: e, lean: 0, load: !!k.load, rotL: gof() ? tr_ : tl, rotR: gof() ? tl : tr_, held: [L, R], nose: !!(k.nose || k.up), tail: !!(k.tail || k.down || (T && k.load && lap && sim.corner && !sim.atStart && Math.abs(e) > .5)), flip: !!(k.down || (k.tail && !tr().front)), front: !!(k.up || (k.tail && tr().front)),
     grab: (() => { for (const q of GKS) { if (k[q] && !gHeld[q]) gLast = q; gHeld[q] = !!k[q]; } return k[gLast] ? gLast : GKS.find(q => k[q]); })() || (k.nose && T ? tr().grab || 'indy' : null) };
@@ -674,6 +678,7 @@ const fsd = () => sim.side === 'fs', grabbed = (r, g) => !!r.grab && (!g || r.gr
 const MOVES = [
   ['pump', 'kick', () => 'air', 60, r => r.timing === 'good', () => sim.rail && sim.rail.h > 2 ? 'Pull down before the ramp, let go in the top third' : 'Pull down before the ramp, let go halfway up', () => sim.rail && sim.rail.h > 2 ? 'Hold Space before the ramp, let go in the top third' : 'Hold Space before the ramp, let go halfway up'],
   ['grab', 'kick', () => 'indy', 200, r => grabbed(r), () => `In the air: hold ${grabSide('indy')} of the screen to grab`, 'In the air: hold A to grab'],
+  ['cut', 'kick', () => 'air', 200, r => !!r.cut, 'Cut in hard, pull down, flatten just before the ramp', 'Hold an edge in hard with Space, let the edge go just before the ramp'],
   ['spin', 'kick', () => 'k_fs180', 120, r => Math.abs(r.spin) >= 180, 'In the air: swipe across to spin', () => `In the air: press ${dirK(180)} to spin`],
   ['tweak', 'kick', () => 'indy', 120, r => grabbed(r) && r.tweak > .15, () => `Hold ${grabSide('indy')} to grab, then slide up to stretch a leg`, 'Hold A to grab, then Space as well to stretch a leg'],
   ['flip', 'kick', () => fsd() ? 'tsroll' : 'tantrum', 320, r => r.flips > 0 && !r.front, 'In the air: swipe down for a back flip', 'In the air: press ↓ for a back flip'],

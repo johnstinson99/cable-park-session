@@ -382,6 +382,8 @@ class Sim {
       const big = this.corner && this.click ? 0 : this.dig * this.dig, ws = Math.hypot(this.vx, this.vz); if (big && this.L > this.rope - .6) this.vx += Math.max(0, this.v0 + .5 * big - this.vx) * 1.5 * dt;
       this.pw = Math.max((this.pw || 0) - dt * (this.pw || 0) / 2.4, clamp((ws / this.v0 - 1.04) / .34, 0, 1) * this.dig);       // power stored in the edge, which fades once he flattens off
       this.vz += (this.edge * (this.hold ?? 1) * (6.5 + 2.6 * this.load + 7.5 * big) - 2.4 * this.vz + Tz / M) * dt; { const h = this.cl && this.onS ? this.claudiaAt(this.x, this.z) : null; if (h != null && h > .03) { this.y += clamp(h - this.y, -7 * dt, 7 * dt); this.vz += this.bankZ * 5 * dt; } else { this.onS = false; this.y += (0 - this.y) * Math.min(1, dt * 20); } } this.vy = 0;
+      /* flattening off just before a kicker after a hard cut: the board tracks onto the ramp instead of sliding on past it */
+      if (this.kick && this.loose && !this.exited && !this.landT && !this.free && this.x > -5 && this.x < 0 && Math.abs(i.edge || 0) < .3 && this.pw > .15) { const t = Math.max(.1, -this.x / Math.max(4, this.vx)), m = R.w / 2 - .35, zp = this.z + this.vz * t; if (Math.abs(zp) > m && Math.abs(zp) < m + 1.8) this.vz += clamp((Math.sign(zp) * m - this.z) / t - this.vz, -34 * dt, 34 * dt); }
       this.phi += (this.edge * lerp(21 + 9 * this.load, 70, Math.max(this.dig || 0, .8 * (this.spry || 0))) * D - this.phi) * Math.min(1, dt * 7);        // 70 degrees over is 20 off the water this.phiV = 0;
       this.chi += (-13 * D - this.chi) * Math.min(1, dt * 6); this.u += (0 - this.u) * Math.min(1, dt * 8); this.tip += (0 - this.tip) * Math.min(1, dt * 8);
       if (popped && R.box === 'poolgap' && !this.free && !this.exited && !this.landT && this.poolJump && this.offClaudia(popped, i)) popped = 0;
@@ -396,10 +398,11 @@ class Sim {
       const hard = this.pw > .34 && Math.abs(this.edge) > .45 && (this.pushV || 0) > 3.2;
       if (popped && this.free) { const e = this.edge; this.ollie(); if (hard && this.lap && !this.corner) { this.ral = this.res.ral = e < 0 ? 'h' : 't'; popped = (5.7 + 1.7 * Math.min(1, this.pw)) * (this.hot ? 1.41 : 1); this.res.hot = !!this.hot; this.vz *= .35; } }        // popped while still hanging on a hard edge: the rope throws him into the big air tricks
       if (popped) { this.vy = popped; this.phase = 'air'; if (!pastRail || side) { this.res.popX = this.x; this.side0 = this.z; } }
-      if (this.kick) { if (!this.exited && this.x >= 0 && this.x < R.L && Math.abs(this.z) < R.w / 2 + (this.x < .4 ? .45 : 0) && (this.x < 1 || R.top(this.x) - this.y < .5)) { if (this.lap && this.edge < -.5 && i.edge < -.4 && this.x < 1.2) return this.slipUp(); this.relX = 0; this.phase = 'ramp'; this.chiV = 0; if (this.early && !i.load) { this.ext = 1e-4; this.held = this.early; } this.early = 0; } }
+      if (this.kick) { if (!this.exited && this.x >= 0 && this.x < R.L && Math.abs(this.z) < R.w / 2 + (this.x < .4 ? .45 : 0) && (this.x < 1 || R.top(this.x) - this.y < .5)) { this.heel = this.lap && this.edge < -.5 && i.edge < -.4; this.relX = 0; this.phase = 'ramp'; this.chiV = 0; if (this.early && !i.load) { this.ext = 1e-4; this.held = this.early; } this.early = 0; } }
       else if (R.box) { if (!this.exited && this.x >= 0 && this.x < 1.2 && Math.abs(this.z) < R.w / 2 + .3 && this.phase === 'water') { this.landT = 0; this.res.missed = false; this.vy = 0; this.lock(0, R.top(this.x)); } }      // the ramp starts at the water: he can ride straight up it
       else if (this.x > -.75 && this.x < R.L && Math.abs(this.z) < .32 && !(Math.abs(this.z) > .2 && this.brush())) this.bail('You rode into the end of the rail. Load, then pop just before it.');
     } else if (this.phase === 'ramp') {
+      if (this.heel) { if (!(i.edge < -.4)) this.heel = false; else if (this.x > Math.min(1.5, R.L * .5)) return this.slipUp(); }        // coming in on his heels, he has the first stretch of the ramp to flatten off
       const sl = R.slope(clamp(this.x, 0, R.L)); this.edge += -this.edge * Math.min(1, dt * 9);
       this.vx += ((Tx * Math.cos(sl) + Ty * Math.sin(sl)) / M - G * Math.sin(sl) - .05 * G) * Math.cos(sl) * dt; this.vz -= this.vz * dt * .8;
       if (R.boost) this.z += -this.z * Math.min(1, dt * 5);
@@ -408,7 +411,7 @@ class Sim {
       this.phi += -this.phi * Math.min(1, dt * 8); this.chi += (-6 * D - sl * .25 - this.chi) * Math.min(1, dt * 7);
       if (this.x >= R.L) {
         const e = this.ext || 0, xl = R.h > 2 && this.lap && !this.cl, top = xl && e > 0 && this.relX > R.L * .66 && this.held > .3, q = top ? 1 : clamp(1 - Math.max(0, Math.abs(e - .32) - .16) / .5, .4, xl ? .85 : 1);   // how well the push was timed to the lip
-        this.res.idle = !(this.held || this.load); this.res.timing = !e ? 'late' : xl ? top ? 'good' : 'early' : e > .54 ? 'early' : e < .12 ? 'late' : 'good'; this.res.high = top; popped = (1.5 + 3.2 * Math.sqrt(this.held || this.load)) * (e ? q : .5) + 6.5 * (this.pw || 0) * (e ? q : .4); this.pt = e > .2 ? .05 : 0; this.load = 0; this.ext = 0;
+        this.res.idle = !(this.held || this.load); this.res.timing = !e ? 'late' : xl ? top ? 'good' : 'early' : e > .54 ? 'early' : e < .12 ? 'late' : 'good'; this.res.high = top; this.res.cut = this.pw > .4 && !this.res.idle; popped = (1.5 + 3.2 * Math.sqrt(this.held || this.load)) * (e ? q : .5) + 6.5 * (this.pw || 0) * (e ? q : .4); this.pt = e > .2 ? .05 : 0; this.load = 0; this.ext = 0;
         this.phase = 'air'; this.exited = true; this.vy += popped * .52 * (R.boost && !this.res.idle ? R.boost : 1) * Math.cos(sl) + (top ? 3.1 * Math.min(1, this.held) : 0); this.vx -= popped * .2 * Math.sin(sl); this.res.launch = sl; this.res.x0 = this.x; this.t0 = this.t; this.thLock = 0;
       }
     } else if (this.phase === 'air') {
