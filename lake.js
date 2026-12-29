@@ -1,0 +1,333 @@
+/* The cable lake and the scored lap. No drawing here.
+   Shapes were traced by eye from an aerial view (north up): 1 traced unit = 0.744 m. x = east, z = south, in metres from the island. */
+(function (root) {
+const { Sim, Pilot, TRICKS, DT, D, CABLE_H, KICKS, ramp, rail, nameTrick, lockU, BOXES } = root.Wake, U = .744, OX = 322, OY = 410, ROPE = 15, DECK = .42;
+const m = ([x, y]) => [(x - OX) * U, (y - OY) * U], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const LAKE = [[46, 292], [46, 268], [60, 248], [85, 238], [125, 247], [160, 262], [200, 275], [245, 285], [290, 297], [330, 310], [375, 325], [420, 340], [465, 350], [505, 358], [538, 372], [563, 388], [588, 402], [606, 396], [632, 388], [656, 394], [674, 420], [676, 456], [660, 492], [628, 514], [596, 524], [568, 522], [545, 512], [510, 518], [485, 528], [462, 545], [440, 560], [425, 572], [405, 570], [385, 555], [355, 535], [330, 515], [300, 500], [265, 480], [235, 462], [205, 445], [175, 425], [150, 405], [125, 388], [105, 370], [88, 345], [76, 325], [60, 310]].map(m);
+const NORTH = [[25, 150], [50, 126], [130, 121], [220, 136], [300, 150], [380, 168], [450, 194], [520, 234], [590, 272], [640, 300], [636, 334], [585, 330], [520, 318], [450, 300], [380, 284], [330, 268], [270, 246], [220, 226], [170, 206], [120, 194], [60, 196]].map(m);
+const ISLAND = [[302, 398], [312, 390], [330, 393], [344, 404], [343, 422], [330, 436], [312, 436], [300, 420]].map(m);
+const FLOATS = [[[168, 317], [182, 344], [230, 366], [268, 382], [299, 396]], [[345, 428], [390, 447], [430, 459], [480, 458]]].map(l => l.map(m));
+/* six: the dock, then anticlockwise. The third stands out in the lake, the fourth further down the bank */
+const TOWERS = [[552, 408], [118, 278], [98, 328], [142, 386], [432, 535], [548, 468]].map(m), NT = TOWERS.length;
+/* anticlockwise from the dock, corners rounded */
+const PATH = (() => {
+  const q0 = TOWERS[0], q1 = TOWERS[1], ql = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]), start = [q0[0] + (q1[0] - q0[0]) / ql * 17, q0[1] + (q1[1] - q0[1]) / ql * 17], P = [start, ...TOWERS.slice(1), TOWERS[0], start], r = .6, corners = [], pts = [], seg = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / .5); for (let i = 0; i < n; i++) pts.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
+  let at = P[0]; for (let i = 1; i < P.length - 1; i++) { const n = q => { const l = Math.hypot(...q); return [q[0] / l, q[1] / l]; }, a = n([P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]]), b = n([P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]]), turn = Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1)), t = r * Math.tan(turn / 2);
+    const A = [P[i][0] - a[0] * t, P[i][1] - a[1] * t], sg = Math.sign(a[0] * b[1] - a[1] * b[0]) || 1, c = [A[0] - a[1] * r * sg, A[1] + a[0] * r * sg]; seg(at, A); const i0 = pts.length; const N = Math.ceil(r * turn / .5), a0 = Math.atan2(A[1] - c[1], A[0] - c[0]); for (let j = 0; j < N; j++) { const q = a0 + sg * turn * j / N; pts.push([c[0] + r * Math.cos(q), c[1] + r * Math.sin(q)]); } at = [c[0] + r * Math.cos(a0 + sg * turn), c[1] + r * Math.sin(a0 + sg * turn)]; corners.push({ i0, i1: pts.length, T: P[i], A, E: at, d1: a, d2: b, turn }); }
+  seg(at, P[P.length - 1]);
+  const s = [0]; for (let i = 1; i <= pts.length; i++) { const a = pts[i - 1], b = pts[i % pts.length]; s.push(s[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); } const T = s[pts.length]; for (const c of corners) { c.sa = s[c.i0]; c.se = s[c.i1]; } return { pts, s, T, corners };
+})();
+const TOTAL = PATH.T;
+/* The corners, as West Rock's "Corners Demystified" explains them: as the carrier goes round a pulley its pull swings from one straight to the next.
+   The sweet spot is where the rope pulls evenly along both, so it stays tight. The two red buoys sit just inside it. */
+const REACH = Math.sqrt(ROPE * ROPE - (CABLE_H - .95) ** 2) + .15;
+const CORNERS = PATH.corners.map(c => { const q = .43 * c.turn, a = Math.atan2(c.d1[1], c.d1[0]) - q, u = [Math.cos(a), Math.sin(a)], g = [c.T[0] - u[0] * REACH, c.T[1] - u[1] * REACH], h = a + .30 * q, n = [-Math.sin(h), Math.cos(h)]; return { ...c, gate: g, across: n, buoys: [-2.2, 2.2].map(k => [g[0] + n[0] * k, g[1] + n[1] * k]) }; });
+/* a place on the bank: d metres back from the water nearest q, with the heading that looks out over the lake */
+const onBank = (q, dd) => { const [x, z] = m(q); let b = null; LAKE.forEach((p, i) => { const n = LAKE[(i + 1) % LAKE.length], dx = n[0] - p[0], dz = n[1] - p[1], l = Math.hypot(dx, dz), t = clamp(((x - p[0]) * dx + (z - p[1]) * dz) / l / l, 0, 1), px = p[0] + dx * t, pz = p[1] + dz * t, d = Math.hypot(x - px, z - pz); if (!b || d < b.d) b = { d, px, pz, nx: -dz / l, nz: dx / l }; }); const s = Math.sign(b.nx * -b.px + b.nz * -b.pz) || 1, ix = b.nx * s, iz = b.nz * s; return [b.px - ix * dd, b.pz - iz * dd, Math.atan2(iz, ix)]; };
+/* cars parked nose to the water; the path the dog is walked along; places to lie in the sun: x, z, heading */
+const CARS = [[52, 285], [212, 449], [322, 510], [500, 520], [182, 268], [240, 284]].map(q => onBank(q, 6.5)), WALK = [[530, 367], [505, 358], [465, 350], [420, 340], [375, 325], [330, 310], [290, 297]].map(q => onBank(q, 3.9)), SUNNY = [[443, 336], [349, 531], [146, 402], [404, 336]].map(q => onBank(q, 7.2));
+/* solid ground: the banks and the island slope up out of the water, the terrace by the dock is a flat lawn with a wall round it. d is how far inside the nearest one a point is, (nx, nz) the way further in */
+const TERRACE = [[562, 374], [560, 396], [570, 403], [590, 405], [603, 398], [606, 384], [598, 370], [575, 366]].map(m), LAND = [{ p: LAKE, in: false, top: .5, k: .30 }, { p: ISLAND, in: true, top: .55, k: .30 }, { p: TERRACE, in: true, top: .95, k: 0 }], setShore = (lake, island) => { LAND[0].p = lake; LAND[1].p = island; };
+const ground = (x, z) => { let g = null; for (const L of LAND) { const P = L.p; let c = false, b = 1e9, nx = 0, nz = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const A = P[j], B = P[i], ex = B[0] - A[0], ez = B[1] - A[1], t = clamp(((x - A[0]) * ex + (z - A[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1), dx = x - A[0] - ex * t, dz = z - A[1] - ez * t, q = dx * dx + dz * dz; if (q < b) { b = q; nx = dx; nz = dz; } if ((A[1] > z) !== (B[1] > z) && x < ex * (z - A[1]) / (ez || 1e-9) + A[0]) c = !c; }
+    const r = Math.sqrt(b), inn = c === L.in, d = inn ? r : -r, s = (inn ? 1 : -1) / (r || 1); if (d > -3 && (!g || (L.k ? d > g.d && !g.wall : d > -1.5))) g = { d, nx: nx * s, nz: nz * s, top: L.top, k: L.k, wall: !L.k }; } return g; };
+const clearBank = (x, z, r) => { for (let i = 0; i < WALK.length - 1; i++) { const [a, b] = WALK[i], dx = WALK[i + 1][0] - a, dz = WALK[i + 1][1] - b, t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); if (Math.hypot(x - a - dx * t, z - b - dz * t) < 1 + r * 1.7) return false; } return !SUNNY.some(q => { const f = (x - q[0]) * Math.cos(q[2]) + (z - q[1]) * Math.sin(q[2]), o = Math.abs(-(x - q[0]) * Math.sin(q[2]) + (z - q[1]) * Math.cos(q[2])); return f > -2 - r * 1.5 && o < 3 + r * 1.5; }); };
+const lerpN = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+/* where the cable is after s metres: position, direction of travel, how hard it is bending to the left */
+function along(s) {
+  s = ((s % TOTAL) + TOTAL) % TOTAL; let a = 0, b = PATH.pts.length; while (b - a > 1) { const c = (a + b) >> 1; PATH.s[c] <= s ? a = c : b = c; }
+  const n = PATH.pts.length, g = i => PATH.pts[((i % n) + n) % n], p = g(a), q = g(a + 1), t = (s - PATH.s[a]) / (PATH.s[a + 1] - PATH.s[a]);
+  const w = (i, k) => { const u = g(i - k), v = g(i + k), l = Math.hypot(v[0] - u[0], v[1] - u[1]); return [(v[0] - u[0]) / l, (v[1] - u[1]) / l]; }, h0 = w(a, 5), h1 = w(a + 1, 5), hx = h0[0] + (h1[0] - h0[0]) * t, hz = h0[1] + (h1[1] - h0[1]) * t, l = Math.hypot(hx, hz), e = w(a - 6, 5), f = w(a + 6, 5);
+  return { x: p[0] + (q[0] - p[0]) * t, z: p[1] + (q[1] - p[1]) * t, dx: hx / l, dz: hz / l, bend: Math.asin(clamp(e[1] * f[0] - e[0] * f[1], -1, 1)) / 6 };
+}
+/* track to lake: s metres along the cable, o metres to the right of it */
+const place = (s, o) => { const p = along(s); return { x: p.x - p.dz * o, z: p.z + p.dx * o, dx: p.dx, dz: p.dz }; };
+const nearest = q => { const [x, z] = m(q); let b = 0, d = 1e9; PATH.pts.forEach((p, i) => { const e = Math.hypot(p[0] - x, p[1] - z); if (e < d) { d = e; b = i; } }); return PATH.s[b]; };
+/* pairs down each side, as in the aerial. out = right of travel (shore side), in = left (island side). rail n = length, kicker k = size */
+const START = 10.96, AHEAD = 3.6, SIDE = 8.7, STATIONS = [];
+/* ---------- the park ----------
+   A park is a list of features, each with what it is, which side of the wire (l or r, as you ride) and where its middle is, in metres round from the dock. They can be staggered any way you like.
+   Every feature is laid along the wire with its ramp towards the riders, so it always faces the way they come */
+const WHAT = { r14: { n: 14 }, k1: { k: 1 }, k2: { k: 2 }, k3: { k: 3 }, wedge: { k: 4 }, bump: { k: 5 }, pipe: { b: 'pipe' }, techrail: { b: 'techrail' }, rooftop: { b: 'rooftop' }, dancefloor: { b: 'dancefloor' }, claudia: { b: 'claudia' }, claudiaF: { b: 'claudiaF' }, poolgap: { b: 'poolgap' } }, GAP = 22, MOST = 30;
+const lenOf = c => { const f = WHAT[c]; return !f ? 0 : f.k ? KICKS[f.k - 1].l : f.b ? BOXES[f.b].L : f.n; };
+/* the stretches between the towers where a feature can stand: room to edge out before it, and to land and set up for the corner after it */
+const ROOM = [{ l: 43, r: 24, hi: 14 }, null, { l: 17, hi: 15 }, { l: 16, r: 25, hi: 16 }, { l: 14, r: 31, hi: 12 }, { l: 17, hi: 9 }], LEGS = CORNERS.map((c, i) => { const s = i ? CORNERS[i - 1].se : 0, q = ROOM[i]; return { i, s, e: c.sa, l: q && q.l ? s + q.l : 1e9, r: q && q.r ? s + q.r : 1e9, hi: q ? c.sa - q.hi : -1 }; });
+/* the nearest place to s where it fits, leaving the others where they are; null if there is none */
+function slot(list, c, w, s) {
+  const h = lenOf(c) / 2, mine = list.filter(q => q.w === w); let b = null; for (const g of LEGS) for (let q = Math.ceil(g[w] + h); q <= g.hi - h; q++) { if (b !== null && Math.abs(q - s) >= Math.abs(b - s)) continue; if (mine.every(o => Math.abs(o.s - q) >= h + lenOf(o.c) / 2 + GAP)) b = q; } return b;
+}
+/* anything can arrive from storage or from a friend, so only known features and sensible numbers get through. Parks saved as nine pairs are turned into the new kind */
+const PAIRS = [[462, 372], [376, 349], [291, 326], [227, 308], [160, 362], [236, 411], [306, 455], [350, 483], [481, 507]], HOME = PAIRS.map(nearest);
+const cleanPark = p => { if (!Array.isArray(p)) return null; const one = c => /^r1[026]$/.test(c) ? 'r14' : c === 'claudiaL' ? 'claudia' : c, l = []; if (p.length === 9 && p.every(q => q && typeof q === 'object' && 'l' in q)) p = p.flatMap((q, i) => [{ c: q.l, w: 'l', s: HOME[i] + (+q.d || 0) }, { c: q.r, w: 'r', s: HOME[i] + (+q.d || 0) }]);
+  for (const q of p.slice(0, 60)) { if (!q || typeof q !== 'object') continue; const c = one(String(q.c)), w = q.w === 'l' ? 'l' : 'r', at = +q.s; if (!Object.hasOwn(WHAT, c) || !isFinite(at) || l.length >= MOST || l.some(o => c === 'claudiaF' ? o.c === 'claudia' : c === 'claudia' && o.c === 'claudiaF')) continue;        // the two halves, or the whole Claudia, never both
+    const s = slot(l, c, w, at); if (s !== null && Math.abs(s - at) < 45) l.push({ c, w, s }); } return l.sort((a, b) => a.s - b.s); };
+/* the course as it is laid out at the real park, with more at the far end of the two long straights */
+const ORIGINAL = cleanPark([['k1', 'l', 46], ['claudiaF', 'r', 66], ['rooftop', 'l', 92], ['r14', 'r', 117], ['techrail', 'l', 146], ['k1', 'r', 160], ['k2', 'l', 184], ['pipe', 'r', 196], ['r14', 'l', 214], ['k2', 'r', 226], ['dancefloor', 'l', 250], ['r14', 'r', 258],
+  ['k3', 'r', 452], ['r14', 'l', 462], ['dancefloor', 'r', 494], ['k2', 'l', 502], ['r14', 'l', 548], ['poolgap', 'r', 560], ['k2', 'r', 690], ['k3', 'l', 690], ['r14', 'l', 782]].map(([c, w, s]) => ({ c, w, s })));
+function setPark(p) {
+  p = cleanPark(p) || ORIGINAL; STATIONS.length = 0; p.forEach((q, i) => { const w = q.w === 'l' ? 'in' : 'out', f = { ...WHAT[q.c], c: q.c, id: i, lane: w, s: q.s }; if ((q.c === 'claudia' || q.c === 'techrail') && w === 'out') f.b = q.c + 'L';        // the kicker side of a half Claudia and the curved side of the tech rail always face the running wire
+    f.len = lenOf(q.c); f.s0 = q.s - f.len / 2; f.o = w === 'out' ? SIDE : -SIDE; STATIONS.push(f); }); return p; }
+setPark(ORIGINAL);
+
+/* ---------- points ---------- */
+const held = r => !r.grab ? 0 : (r.grabs && r.grabs.length > 1 ? r.grabs : [r.grab]).reduce((a, g, i) => a + 70 + (i ? 90 : 0) + 260 * Math.min(1.6, (r.grabT || {})[g] || 0), 0);        // several grabs in one jump all count, with extra for each one after the first
+//        // the longer he holds it, the more it is worth
+function points(r, name, seen) {
+  let p = 0; if (r.kick) { const n = Math.abs(r.spin || 0) / 180; p = 100 + (r.to === 'the down ramp' ? 120 : r.to === 'the far side' ? 220 : r.to === 'the tech rail' || r.to === 'the pool' ? 180 : r.to === 'the side bank' || r.to === 'the bank' ? 80 : 0) + 70 * Math.max(0, r.peak - .8) + held(r) + n * 120 + (n > 1 ? 80 : 0) + (r.flips || 0) * 320 + (r.flips > 1 ? 250 : 0) + (r.grab && r.tweak > .15 ? 60 + 120 * Math.min(1, r.tweak) : 0) + (r.timing === 'good' ? 50 : 0); }
+  else { const a = Math.abs(r.on), z = Math.abs(lockU(r)) > .34, board = (r.side === 'fs') === (r.on < 0), o = Math.abs(r.off || 0); p = a === 0 ? (z ? 180 : 100) : a === 90 ? (z ? (board ? 330 : 350) : board ? 220 : 270) : a === 180 ? 200 : 450; const ex = a % 180 === 0 ? o : Math.max(0, o - 90); p += ex / 90 * 90 + (r.blind ? 80 : 0); p += held(r) + (r.poke > .25 ? 40 + 60 * Math.min(1.5, r.poke) : 0); p *= .5 + .5 * clamp(r.dist / (r.full * .55), 0, 1); p *= 1 - clamp((r.maxErr - 12) / 120, 0, .3); }
+  const again = seen[name] || 0; seen[name] = again + 1; return { pts: Math.round(p / Math.pow(2, again) / 10) * 10, again };
+}
+const RAIL_FS = ['fifty', 'fboard', 'flip', 'nosep', 'fblunt', 'tailp', 'fbpretz'], RAIL_BS = ['bboard', 'blip', 'bnose', 'btail', 'bbfakie', 'bnblunt', 'blip270'], KICK = ['air', 'indy', 'k_fs180', 'tailg', 'stale', 'k_bs180', 'method', 'k_fs360', 'tantrum', 'k_bs360', 'ffront'];
+
+/* the Claudia's real surface, measured from the model. x along it; a: how far out past the edge of the flat middle, where the side kicker and then the long curved bank are */
+const CDECK = BOXES.claudia.p, CBANK = [[-.05, 1.35], [.10, 1.11], [.30, .85], [.50, .59], [.70, .35], [.90, .16], [1.10, .03], [1.25, 0]], pick = (P, x) => { let i = 1; while (i < P.length - 1 && P[i][0] < x) i++; const p = P[i - 1], q = P[i]; return p[1] + (q[1] - p[1]) * clamp((x - p[0]) / (q[0] - p[0]), 0, 1); };
+const claudiaTop = (x, a) => { if (x < 0 || x > 15.8 || a > 1.25) return null; const d = pick(CDECK, x); return a <= 0 ? d : x < 3.55 ? null : Math.min(d, .36 * (x - 3.55), pick(CBANK, a)); };
+
+/* the tech rail: the round top, and the long curved bank down the side that faces the wire */
+const TBANK = [[-.05, 1.03], [.05, 1.02], [.20, .80], [.40, .61], [.60, .43], [.80, .27], [1.0, .12], [1.18, 0]], techTop = (x, a) => x < 0 || x > 20.4 || a > 1.18 ? null : Math.min(pick(BOXES.techrail.p, x), pick(TBANK, a));
+
+/* the pool gap from above: up the front, over the lip, and the water inside it. a: how far from the middle */
+const poolTop = (x, a) => x < 0 || x > 12.94 || a > 2 ? null : pick(BOXES.poolgap.p, x);
+
+class Lap extends Sim {
+  /* ---------- the Claudia ---------- */
+  claudia(f) { if (f && f.b === 'poolgap') return { s0: this.s0, o: f.o, id: f.id, len: f.len, f, tech: 1, pool: 1, sd: 1 }; if (f && f.b && f.b.startsWith('techrail')) return { s0: this.s0, o: f.o, id: f.id, len: f.len, f, tech: 1, sd: f.b === 'techrail' ? 1 : -1 }; return f && f.b && f.b.startsWith('claudia') ? { s0: this.s0, o: f.o, id: f.id, len: f.len, full: f.b === 'claudiaF', sd: f.b === 'claudia' ? 1 : -1 } : null; }
+  /* how far out past the flat middle a point across the lake is. w: across from the middle of the feature, right is plus */
+  outBy(c, w) { return c.pool ? Math.abs(w) : c.tech ? (w * c.sd < -.45 ? 9 : w * c.sd) : c.full ? Math.abs(w) - 1.15 : w * c.sd < -.78 ? 9 : w * c.sd - .4; }
+  top_(c, x, a) { return c.pool ? poolTop(x, a) : c.tech ? techTop(x, a) : claudiaTop(x, a); }
+  claudiaAt(x, z) { const c = this.cl, w = (z + this.zf) * this.mir - c.o; return this.top_(c, x + this.s0 - c.s0, this.outBy(c, w)); }
+  /* coming at the short kicker down the side: from here on it is a kicker like any other */
+  sideKick() {
+    const c = this.claudia(this.feature); if (!c || c.tech || this.phase !== 'water' || this.exited || this.landT || this.corner || this.x < -.6 || this.x > 3.4) return; const w = (this.z + this.zf) * this.mir - c.o, g = c.full ? Math.sign(w) : c.sd, a = this.outBy(c, w); if (a < .02 || a > 1.35 || a > 8) return;
+    const L = this.load, h = this.held; this.cl = c; c.g = g; c.from = 'side'; this.setFeature({ k: 6, id: c.id, o: c.o + g * ((c.full ? 1.15 : .4) + .52), s0: c.s0 + 3.55, len: c.len - 3.55, sub: 1 }, this.lane); this.aim = true; this.load = L; this.held = h;
+  }
+  /* popping on the up ramp: off he goes, over the flat, with the down ramp to land on */
+  offClaudia(pop, i) {
+    const c = this.claudia(this.feature); if (c && c.pool) return this.poolJump(pop, i, c); if (!c || this.x < (c.tech ? .3 : .9) || this.x > (c.tech ? 3 : 4.3)) return false; const v = this.vx, y = this.y, x = this.x; this.cl = c; c.g = 0; c.from = c.tech ? 'tech' : 'up'; const off = !i.auto && Math.abs(i.edge || 0) > .6 ? Math.sign(i.edge) * this.mir : 0; if (c.tech) c.to = off === c.sd ? c.sd * .75 : off ? off * 2.2 : 0; else if (off) c.to = off * (c.full ? 1.65 : off === c.sd ? 1.0 : 1.9); this.setFeature({ k: c.tech ? 8 : 7, id: c.id, o: c.o, s0: c.s0, len: c.len, sub: 1 }, this.lane); this.aim = true;
+    this.phase = 'air'; this.exited = true; this.y = y; this.vx = v; this.vy = lerpN(5.0, 6.0, clamp((pop - 2) / 2.7, 0, 1)); this.t0 = this.t; this.thLock = 0; this.pt = .05; this.ext = 0; this.load = 0; this.res.launch = .42; this.res.x0 = this.x; this.res.timing = 'good'; this.res.idle = false; this.hit = .2; this.hitT = 0; return true;
+  }
+  /* a big ollie, properly bent for: off the lake, over the lip and into the pool, or out of the pool and off the far end. A small one still takes the round rail, or just hops */
+  poolJump(pop, i, c) {
+    const wet = this.phase === 'water', x = this.x, v = Math.max(6, this.vx); if (pop < (wet ? 4.25 : 3.9) || Math.abs((this.z + this.zf) * this.mir - c.o) > 1.9 || (wet ? x < -8 || x > -.9 : x < 4 || x > 12.2 || this.rail.sel || Math.abs(i.edge || 0) > .3 && !i.auto)) return false;
+    const T = (5.8 - x) / v, y = this.y; this.cl = c; c.from = 'tech'; c.to = 0; c.g = 0; this.setFeature({ k: 9, id: c.id, o: c.o, s0: c.s0, len: c.len, sub: 1 }, this.lane); this.aim = true; this.phase = 'air'; this.exited = true; this.y = y; this.vx = v; this.vy = wet ? clamp(1.22 / T + 4.75 * T, 5.4, 7.6) : lerpN(5.0, 6.2, clamp((pop - 3.9) / .8, 0, 1)); this.t0 = this.t; this.thLock = 0; this.pt = .05; this.ext = this.load = this.pushT = 0; this.res.launch = .3; this.res.x0 = this.x; this.res.timing = 'good'; this.res.idle = false; this.res.gap = wet ? 'in' : 'out'; this.hit = .2; this.hitT = 0; return true;
+  }
+  /* in the air over it. Which way he was steering as he left decides where he comes down: straight on for the down ramp, across for the far side of a full one, or away onto the water */
+  overClaudia(i) {
+    const c = this.cl; if (!c) return; const X = this.x + this.s0 - c.s0, w = (this.z + this.zf) * this.mir - c.o; if (X > (c.tech ? 21 : 17) || this.corner || (this.phase === 'water' && !this.onS && (this.exited || this.landT)) || (this.phase === 'bail' && this.bt > 6)) { if (this.phase !== 'bail') { this.cl = null; this.onS = false; } return; }
+    if (this.phase === 'water' && this.onS) { const a = this.outBy(c, w); this.bankZ = a > .02 ? (c.full ? Math.sign(w) : c.sd) * this.mir : 0; return; }
+    if (c.done) return;
+    if (this.phase !== 'air' || !this.exited) { this.stw = this.phase === 'ramp' && !i.auto ? (i.edge || 0) * this.mir : 0; return; }
+    if (c.to === undefined) { { const t = (this.vy + Math.sqrt(this.vy * this.vy + 17 * Math.max(0, this.y - .7))) / 8.5; c.big = X + t * 6.4 > 14 && this.vy > 5.3; } const s = Math.abs(this.stw || 0) > .6 ? Math.sign(this.stw) : 0, mid = c.full ? 0 : -.17 * c.sd; c.to = c.from === 'up' ? (s ? s * (c.full ? 1.65 : 1.3) : mid) : s === c.g ? c.g * 3.6 : s === -c.g && c.full ? -c.g * 1.65 : c.full ? c.g * .5 : mid; }
+    c.h = c.big ? 0 : c.pool ? (c.f && this.res.gap === 'in' ? 1.22 : 0) : c.tech ? (c.to ? .3 : 1.02) : X < 13 ? .78 : 0;        // how high up he will come down, so a spin or flip is finished in time
+    /* a tidy landing: unless he was thrown right over by a good push, he carries just far enough for the down ramp */
+    if (!c.big && c.from !== 'tech') { const y1 = c.full && Math.abs(c.to) > 1.2 ? .55 : .80, X1 = c.full && Math.abs(c.to) > 1.2 ? 12.4 : 12.9, t = (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 17 * (this.y - y1)))) / 8.5; if (t > .08 && X < X1) this.vx += clamp(clamp((X1 - X) / t, 5.2, 10.5) - this.vx, -14 * DT, 14 * DT); if (this.vy < 0 && X > 11 && X < 15) this.vy -= 7 * DT; }
+    const left = Math.max(.12, this.air() - .15); this.vz += clamp(clamp((c.to - w) / left, -4.5, 4.5) * this.mir - this.vz, -30 * DT, 30 * DT);
+    const h = this.top_(c, X, this.outBy(c, w)); if (h != null && h > .05 && this.vy < 0 && this.y <= h) { const a = this.outBy(c, w), r = this.res; r.to = c.pool ? 'the pool' : c.tech ? (a > .12 ? 'the bank' : 'the tech rail') : a > .05 ? (c.from === 'side' && Math.sign(w) !== c.g ? 'the far side' : 'the side bank') : X > 9.6 ? 'the down ramp' : 'the flat'; this.splash(); if (this.phase === 'water') { this.y = h; this.onS = true; this.bankZ = 0; if (r.to === 'the tech rail' || (c.pool && X > 3.3)) c.lock = true; } }
+  }
+  /* he has landed his trick on top of the tech rail: once it is scored he is riding the rail, and can slide, press and hop as usual */
+  onTech() { const c = this.cl; if (!c || !c.lock || !this.scored && !this.res.idle && !this.over) return; const th = this.th; this.cl = null; this.onS = false; if (Math.abs(Math.round(this.thT / Math.PI)) % 2) this.flipStance(); this.setFeature({ ...c.f, s0: c.s0 }, this.lane); this.aim = true; this.lock(0, this.rail.top(clamp(this.x, 0, this.rail.L))); }
+  /* steering off the top towards the curved side takes him down the bank to the water */
+  downBank(i) {
+    const f = this.feature; if (!f || !f.b || !f.b.startsWith('techrail') || i.auto || this.x < 2.6 || this.x > this.rail.L - 1.5) { this.bankT = 0; return false; } const c = this.claudia(f), e = (i.edge || 0) * this.mir * c.sd; this.bankT = e > .6 ? (this.bankT || 0) + DT : 0; if (this.bankT < .22) return false;
+    this.bankT = 0; const y = this.y; c.from = 'tech'; c.done = true; this.cl = c; this.exited = true; this.thLock = Math.round(this.th / Math.PI) * 180; if (this.res.on == null) this.res.on = this.thLock; this.res.u = lockU(this.res); this.res.to = 'the bank'; this.vy = -.2; this.splash(); if (this.phase !== 'water') return true; this.y = y; this.onS = true; this.vz = c.sd * this.mir * 1.6; this.bankZ = c.sd * this.mir; return true;
+  }
+
+  /* team: which place he has on the dock and how many ride. Everyone hangs from the same carrier. Each rope is half a metre longer than the last, and he stands that much nearer the pulley, so all of them go tight at the same moment */
+  constructor(cfg, goofy, team) {
+    super(cfg, 'fs', false); const i = team ? team.i : 0, reach = r => Math.sqrt(r * r - 8.2 * 8.2 - START * START); this.rope = ROPE + .5 * i; this.ahead = AHEAD + reach(ROPE) - reach(this.rope); this.rest = team ? (i - (team.n - 1) / 2) * 1.5 : 0; this.base = this.cfg; this.mir = goofy ? -1 : 1; this.s0 = 0; this.zf = 0; this.score = 0; this.bites = []; this.log = []; this.seen = {}; this.streak = 0; this.st = -1; this.flash = 0; this.lap = true; this.laps = 0; this.lane = 'out';
+    this.epoch = 0; this.leg = 0; this.setLeg(); this.aimFor('out'); this.toDock(team ? 1.5 : .5);
+  }
+  /* the straight he is on: leg n leaves corner n-1 and ends at corner n, counting on through the laps */
+  setLeg() { const n = this.leg, a = CORNERS[(n + NT - 1) % NT], b = CORNERS[n % NT], k = Math.floor(n / NT) * TOTAL; this.L0 = { o: a.E, s: a.se + (n % NT ? k : k - TOTAL), d: a.d2 }; this.next_ = { ...b, sa: b.sa + k, se: b.se + k }; const y = Math.atan2(a.d2[1], a.d2[0]); this.yaw = this.yaw == null ? y : this.yaw + wrap(y - this.yaw); }
+  world() { if (this.corner) return this.wp; const { o, s, d } = this.L0, a = this.S0 - s, b = (this.z + this.zf) * this.mir; return [o[0] + d[0] * a - d[1] * b, o[1] + d[1] * a + d[0] * b]; }
+  /* what is living in the pool gap. Nothing on the first lap, sharks on the second, piranhas on the third, both from then on, with more of them every lap and wilder. Bits: 1 piranhas, 2 sharks */
+  fish() { return [0, 2, 1, 3][Math.min(3, this.laps)]; }
+  school() { const n = this.laps, p = this.fish(); return { kind: p, sharks: p & 2 ? Math.min(6, n < 3 ? 2 : n - 1 + (n < 5 ? 1 : 0)) : 0, piranhas: p & 1 ? Math.min(64, 6 + 8 * n) : 0, wild: 1 + .17 * Math.max(0, Math.min(7, n - 1)) }; }
+  /* they go for the board. He keeps riding, short of a mouthful, and it is worth points */
+  nibble() {
+    const p = this.fish(); if (!p || this.over || this.phase === 'bail') { return; } const c = this.cl && this.cl.pool ? this.cl : this.feature && this.feature.b === 'poolgap' ? { s0: this.s0, o: this.feature.o } : null; if (!c) return; const X = this.x + this.s0 - c.s0, n = this.laps, wt = (this.z + this.zf) * this.mir - c.o;
+    if (X < 3.8 || X > 11.8 || Math.abs(wt) > 1.9 || this.y < 1 || this.y > 1.22 + Math.min(2.6, .30 + .32 * (n - 1))) return; if (this.gapN !== n) { this.gapN = n; this.gapB = 0; } if (this.gapB >= 1 + Math.floor(n / 3) || this.bites.length >= 9 || this.t - (this.bitT || -9) < .28) return;
+    if (Math.random() > DT * [0, .9, 1.2, 1.7, 2.3, 3][Math.min(5, n)]) return; const shark = p === 2 || p === 3 && Math.random() < .4; let b = null; for (let k = 0; k < 12; k++) { b = [shark ? 1 : 0, Math.round((Math.random() * 1.7 - .85) * 100), Math.random() < .5 ? -1 : 1]; if (!this.bites.some(q => q[2] === b[2] && Math.abs(q[1] - b[1]) < 26)) break; }
+    this.bites.push(b); this.gapB++; this.bitT = this.t; this.add(shark ? 'Shark bit a chunk out of your board' : 'Piranha bit a chunk out of your board', Math.round((shark ? 300 : 150) * (1 + .25 * (n - 1)) / 10) * 10, { again: 0, bonus: 0, hop: 1 });
+  }
+  /* the ground near a fallen rider, turned into his own directions */
+  shore() { const w = this.world(), g = ground(w[0], w[1]); if (!g) return null; const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { ...g, nx: g.nx * c + g.nz * s, nz: (-g.nx * s + g.nz * c) * this.mir }; }
+  geo() { const w = this.world(); return [w[0], w[1], this.yaw, this.epoch, this.corner ? this.sc : this.xc + this.s0, 1, this.corner && !this.gate && !this.click ? this.yaw0 : this.yaw, this.corner ? (this.phase === 'dock' && !this.clicked ? 2 : 1) : 0]; }
+  /* ---------- a corner: his own heading, the carrier's real path, and whatever the rope makes of it ---------- */
+  cornerIn() { const w = this.world(); this.corner = this.next_; this.wp = w; this.sc = this.cs ?? this.xc + this.s0; this.bent = false; this.yr = this.edge * this.mir * 1.15; this.click = 0; this.gate = this.S0 > this.next_.sa - 24 ? 1 : 0; this.slackest = 0; this.yaw0 = this.yaw; this.aim = false; this.cut = null; }
+  /* a feature close before a tower: the carrier may be round the pulley while he is still on it, so the rope pulls the way the wire really runs */
+  wire() { if (this.corner) { this.cs = null; return; } if (this.cs == null) this.cs = this.xc + this.s0; this.cs += this.v0 * DT; this.bent = this.cs > this.next_.sa; if (!this.bent) return; const C = along(this.cs), { o, s, d } = this.L0, a = C.x - o[0], b = C.z - o[1], e = this.cs > this.next_.se ? this.next_.d2 : this.next_.d1; this.xc = s + a * d[0] + b * d[1] - this.s0; this.cz = (-a * d[1] + b * d[0]) * this.mir - this.zf; this.cvx = this.v0 * (e[0] * d[0] + e[1] * d[1]); this.cvz = this.v0 * (-e[0] * d[1] + e[1] * d[0]) * this.mir; }
+  cornerStep(i) {
+    const c = this.corner, wet = this.phase === 'water', h = (i.turn || 0) * this.mir; this.wantT = h; this.sc += this.v0 * DT; const C = along(this.sc), y1 = this.yaw0, y2 = y1 - c.turn, rope = Math.atan2(C.z - this.wp[1], C.x - this.wp[0]), done = this.sc > c.se;
+    if (done && !this.click) { this.click = this.t; }
+    if (wet || this.starting) {
+      /* the board points where he steers it; nothing turns it for him */
+      const off = wrap(y2 - this.yaw), old = done ? this.t - this.click : 0; let w = h * 1.15 * (1 + .25 * this.load); if (this.atStart && !h) w = clamp((Math.abs(off) < .75 ? off * 1.5 + .12 * Math.sign(off) : wrap(rope - this.yaw) * 2.6), -1.9, 1.9); else if (h * -c.turn > 0) w *= 1.35; else if (h && !done) w *= clamp((this.rope + .75 - (this.L || 0)) / .7, 0, 1);        // on a tight rope he can lean out as hard as he likes, but the rope stops him turning any further away
+      if (!this.atStart && done && !h && (Math.abs(off) < .16 || old > 3.2)) w = clamp(off * 3, -.6, .6);      // only the last few degrees settle by themselves
+      this.yr += (w - this.yr) * Math.min(1, DT * 7); let da = this.yr * DT; if ((da > 0 && this.yaw + da > y1 + 1.0) || (da < 0 && this.yaw + da < y2 - .45)) da = 0; this.yaw += da;
+      const cs = Math.cos(da), sn = Math.sin(da), v = this.vx, u = this.vz * this.mir; this.vx = v * cs + u * sn; this.vz = (-v * sn + u * cs) * this.mir;
+    }
+    const f = [Math.cos(this.yaw), Math.sin(this.yaw)], rx = C.x - this.wp[0], rz = C.z - this.wp[1]; this.xc = this.x + rx * f[0] + rz * f[1]; this.cz = this.z + (-rx * f[1] + rz * f[0]) * this.mir;
+    const e = (done ? c.d2 : c.d1); this.cvx = this.v0 * (e[0] * f[0] + e[1] * f[1]); this.cvz = this.v0 * (-e[0] * f[1] + e[1] * f[0]) * this.mir;
+    /* the edge is the player's for as long as he holds it. Hanging right out on a tight rope he stays on it, and the rope decides how wide he goes */
+    const E = this.atStart || !h ? clamp((this.yr / 1.15) * this.mir, -1, 1) : i.turn; if (!this.atStart && E * (this.cz - this.z) < 0) this.hold = clamp((this.rope + .75 - (this.L || 0)) / .7, 0, 1);
+    return { ...i, auto: false, edge: E };
+  }
+  cornerAfter(x0, z0) {
+    const c = this.corner, f = [Math.cos(this.yaw), Math.sin(this.yaw)], dx = this.x - x0, dz = (this.z - z0) * this.mir, p = this.wp; const q = [p[0] + f[0] * dx - f[1] * dz, p[1] + f[1] * dx + f[0] * dz];
+    /* between the buoys? */
+    if (!this.gate) { const u = v => (v[0] - c.gate[0]) * -c.across[1] + (v[1] - c.gate[1]) * c.across[0], a = u(p), b = u(q); if (a * b <= 0 && a !== b) { const o = (q[0] - c.gate[0]) * c.across[0] + (q[1] - c.gate[1]) * c.across[1]; this.gate = o > -2.2 ? 1 : -1; this.gateBy = o; } }
+    this.wp = q; if (this.phase === 'bail') return; if (this.atStart) { if (this.phase === 'water' && wrap(this.yaw0 - c.turn - this.yaw) > -.03) this.cornerOut(); return; }
+    /* slack, then snap: the faster the rope is running out when it goes tight, the harder it hits */
+    if (!this.click) this.slackest = 0; else if (this.L < this.rope - .05) this.slackest = Math.max(this.slackest, this.rope - this.L); else { if (this.slackest > .5) { this.snap = Math.max(this.snap || 0, this.rate); if (this.rate > this.v0 * (this.gate === 1 ? .5 : .2) && this.phase === 'water') { this.chiV = 2.6; return this.bail('The rope went slack as the wire turned, then snapped tight. Carve out right between the red buoys, then turn in as the carrier rounds the pulley.'); } } this.slackest = 0; }
+    if (this.click && this.t - this.click > .5 && this.L > this.rope + 2.8 && !(this.wantT * -c.turn > 0) && this.phase === 'water') { this.chiV = 2.6; return this.bail('You kept carving out and the cable whipped you round. Turn in to follow the new straight once you are past the buoys.'); }
+    if (this.click && this.phase === 'water' && Math.abs(wrap(this.yaw0 - c.turn - this.yaw)) < .012) this.cornerOut();
+  }
+  cornerOut() {
+    const w = this.wp; this.corner = null; if (this.atStart) this.atStart = false; else { this.leg++; if (this.leg % NT === 0) { this.laps++; this.seen = {}; this.done_ = {}; } } this.setLeg(); const { o, s, d } = this.L0, a = w[0] - o[0], b = w[1] - o[1], S = s + a * d[0] + b * d[1], out = (-a * d[1] + b * d[0]) * this.mir, dx = S - this.s0 - this.x, dz = out - this.zf - this.z;
+    this.x += dx; this.z += dz; this.xc = this.sc - this.s0; this.cz = -this.zf; for (const k of ['pts', 'pts0']) if (this[k]) this[k] = this[k].map((v, i) => i < 18 ? [v[0] + dx, v[1], v[2] + dz] : v); if (this.lastH) this.lastH = [this.lastH[0] + dx, this.lastH[1], this.lastH[2] + dz];
+    this.epoch++; this.settle = true; this.corners = (this.corners || 0) + 1;
+  }
+  get S0() { return this.x + this.s0; }
+  /* he stands on the bank level with the pulley, 90 degrees to the left of the way he will ride, looking straight at it. c: how far back the carrier is */
+  toDock(wait) {        // wait: seconds from the start until the carrier rounds the pulley and picks up his rope
+    const k = CORNERS[NT - 1], y2 = Math.atan2(k.d2[1], k.d2[0]), a = this.ahead, c = wait * this.v0 - (k.se - k.sa); this.leg = 0; this.yaw = null; this.setLeg(); const y = this.yaw;
+    this.corner = { ...k, sa: k.sa - TOTAL, se: k.se - TOTAL }; this.atStart = true; this.yaw0 = y + k.turn; this.yaw = y - Math.PI / 2; this.wp = [k.E[0] + k.d2[0] * a - k.d2[1] * START, k.E[1] + k.d2[1] * a + k.d2[0] * START]; this.sc = this.corner.sa - c; this.yr = 0; this.click = 0; this.gate = 1; this.slackest = 0;
+    Object.assign(this, { phase: 'dock', x: k.se - TOTAL + a - this.s0, y: DECK, z: this.mir * START - this.zf, vx: 0, vy: 0, vz: 0, load: 0, pushT: 0, th: 0, thT: 0, om: 0, handK: 0, lead: 1, chi: -.03, phi: 0, edge: 0, tight: 0, let: 0, u: 0, tip: 0, nol: false, clicked: 0, early: 0, dig: 0, pw: 0, left: 9, startGood: false, doll: null, hFree: null, exited: false, starting: false, slide: false, low: false, going: null, rock: 0, tail: 0, landT: 0, S: {}, vyB: 0, T: 0, hitT: 9 }); this.pts0 = null; this.dockPose();
+  }
+  /* the loose end of his rope hangs from the pulley until the carrier takes it round */
+  dockPose() {
+    const k = this.corner, C = this.clicked ? along(this.sc) : { x: k.T[0], z: k.T[1] }, f = [Math.cos(this.yaw), Math.sin(this.yaw)], rx = C.x - this.wp[0], rz = C.z - this.wp[1], cz = this.cz, xc = this.xc, p = this.phase; this.xc = this.x + rx * f[0] + rz * f[1]; this.cz = this.z + (-rx * f[1] + rz * f[0]) * this.mir;
+    const e = [this.xc, CABLE_H, this.cz]; this.xc = this.x + 15; this.cz = this.z; this.phase = 'water'; this.dockY = 1; this.pose(); this.dockY = 0; this.phase = p; this.xc = xc; this.cz = cz; this.pts[17] = e;
+  }
+  /* the next feature on one side that he has not yet passed, however the two sides are staggered. from: how far round he is */
+  upcoming(lane, from = this.S0) { const l = STATIONS.filter(f => f.lane === lane); if (!l.length) return null; for (let k = Math.max(0, Math.floor(from / TOTAL)); ; k++) for (const f of l) if (f.s0 + f.len + k * TOTAL > from) return { f, s0: f.s0 + k * TOTAL }; }
+  aimFor(lane, from) { const u = this.upcoming(lane, from); this.setFeature(u ? { ...u.f, s0: u.s0 } : { none: true, id: -1, len: 0, o: lane === 'out' ? 60 : -60, s0: Math.max(0, this.S0) + 900 }, lane); }
+  setFeature(f, lane) {
+    const z = this.mir * f.o, dx = this.s0 - f.s0, dz = this.zf - z;
+    this.x += dx; this.xc += dx; this.z += dz; this.s0 = f.s0; this.zf = z; this.cz = -z; this.st = f.id; this.lane = lane; this.feature = f;
+    for (const k of ['pts', 'pts0']) if (this[k]) this[k] = this[k].map((v, i) => i < 18 ? [v[0] + dx, v[1], v[2] + dz] : v); if (this.lastH) this.lastH = [this.lastH[0] + dx, this.lastH[1], this.lastH[2] + dz];
+    this.kick = !!f.k; this.cfg = { ...this.base, length: f.n || 10, kick: f.k || 2, box: f.b }; this.rail = this.kick ? ramp(this.cfg) : rail(this.cfg); this.sg = Math.sign(this.cz); this.side = this.sg < 0 ? 'fs' : 'bs'; this.cut = null; this.scored = false; this.early = 0;
+    const n = Math.round(this.thT / (2 * Math.PI)); this.th -= n * 2 * Math.PI; this.handK += n; this.thT = 0;     // riding switch: swing back to regular
+    Object.assign(this, { exited: false, landT: 0, ext: 0, held: 0, hop: false, queue: 0, fl: 0, flT: 0, flV: 0, gk: this.g > .05 ? this.gk : null, olly: false });
+    this.res = { side: this.side, kick: this.kick, spin: 0, flips: 0, grab: null, grabT: {}, peak: 0, on: null, off: null, u: 0, locked: 0, dist: 0, maxErr: 0, path: [], fail: null, full: f.len || 10 };
+  }
+  /* steer towards a sideways speed v, allowing for the pull of the rope */
+  steer(v, k) { return clamp(((v - this.vz) * k + 2.4 * this.vz - this.T * (this.cz - this.z) / this.rope / 80) / 6.5, -1, 1); }
+  lineEdge() {
+    /* a real rider steers for himself. Hands off, he holds the line he is on past a feature, whichever side of it that is. Only bending his knees with one straight in front of him lines the board up for the last metre or so */
+    if (this.loose && this.aim && !this.landT && this.x > -32 && this.x < this.rail.L + 3) { const x1 = this.wide ? -1 : this.takeoff(), z1 = this.wide ? 0 : this.sg * .62; if (!(this.load > 0 && this.x > -11 && this.x < x1 - .45 && Math.abs(this.z - z1) < (this.wide ? this.rail.w / 2 + .5 : 1.25))) { this.cut = null; return this.steer(0, 4); } }
+    /* flat board: the rope draws him back under the running wire */
+    if (!this.aim || this.landT || this.x < -15) { this.cut = null; return this.steer(clamp((this.cz + this.rest * this.mir - this.z) * .8, -1.9, 1.9), 2.5); }
+    /* last few metres: if he is near enough to the feature he lines the board up with it */
+    const kk = this.wide, x1 = kk ? -1 : this.takeoff();
+    if (this.x > x1 - .45) return 0; const c = this.cut || (this.cut = [this.x, this.z, this.vz / this.vx]), z1 = kk ? 0 : this.sg * .62, m1 = -this.sg * (kk ? .3 : 1) / this.v0;
+    const X = x1 - c[0], t = clamp((this.x - c[0]) / X, 0, 1), t2 = t * t, t3 = t2 * t, z = (2 * t3 - 3 * t2 + 1) * c[1] + (t3 - 2 * t2 + t) * X * c[2] + (-2 * t3 + 3 * t2) * z1 + (t3 - t2) * X * m1, dz = ((6 * t2 - 6 * t) * c[1] + (3 * t2 - 4 * t + 1) * X * c[2] + (-6 * t2 + 6 * t) * z1 + (3 * t2 - 2 * t) * X * m1) / X * this.vx;
+    return this.steer(dz + (z - this.z) * 3, 5);
+  }
+  /* swap which foot leads: called when the board has come round 180, so nothing on screen moves */
+  flipStance() {
+    this.sw = !this.sw; this.mir *= -1; for (const k of ['z', 'vz', 'zf', 'cz', 'phi', 'phiV', 'edge', 'om', 'u', 'tip', 'lead', 'lead0', 'lean', 'handK', 'sg']) if (this[k]) this[k] *= -1;
+    let t = Math.PI - this.th; const n = Math.round(t / (2 * Math.PI)); t -= n * 2 * Math.PI; this.handK += n; this.th = t; this.thT = 0; this.queue = 0; this.cut = null;
+    this.melt = 1; this.posed = false; this.pts = this.mirrorPts(this.pts); this.meltFrom = this.pts.map(v => [...v]); if (this.pts0) this.pts0 = this.mirrorPts(this.pts0); if (this.lastH) this.lastH = [this.lastH[0], this.lastH[1], -this.lastH[2]];
+    const S = this.S, o = { ...S }, neg = q => q && [Array.isArray(q[0]) ? [-q[0][0], q[0][1], q[0][2]] : -q[0], Array.isArray(q[0]) ? q[1] : -q[1]];
+    for (const k of ['yo', 'tw2', 'phi', 'tw', 'bp', 'nup', 'tip', 'u', 'ld', 'hd', 'hL0', 'hR0']) if (S[k]) o[k] = neg(S[k]);
+    for (const [a, b] of [['gL', 'gR'], ['hL0', 'hR0'], ['hL1', 'hR1'], ['hL2', 'hR2']]) [o[a], o[b]] = [o[b], o[a]]; [o.eL, o.eR] = [neg(S.eR), neg(S.eL)]; for (const k in o) if (!o[k]) delete o[k]; this.S = o;
+  }
+  /* which side he is on decides which feature he meets; far enough out and he is lined up for it */
+  sideNow() {
+    if (this.phase !== 'water' || this.landT || this.rev || this.starting) return; const o = (this.z + this.zf) * this.mir, a = Math.abs(o); if (this.corner) return; if (this.settle) { if (a < 1.5 || this.x > -26 || this.edge * this.mir * o > .3) this.settle = false; else return; }        // out of a corner or off the dock: as soon as he steers out, or the feature is near, it counts
+    const w = o > 0 ? 'out' : 'in'; if (a > .8 && w !== this.lane && (this.x < -3 || this.x > this.rail.L + .5 || a > 3)) this.aimFor(w); if (this.x < -9) { if (this.feature.none) this.aim = false; else if (Math.abs(a - SIDE) < 2.5) this.aim = true; else if (Math.abs(a - SIDE) > 3) this.aim = false; }
+  }
+  /* waiting on the dock, handle in hand: the carrier comes round the corner, takes up the slack, and you jump as it goes tight */
+  dock(i) {
+    /* CLICK: the carrier comes round and picks up his rope. BEND: knees and elbows. JUMP: with the pull, as the last of the slack goes.
+       Weight on the nose as he goes makes it a nollie start: roll over the nose, tail up, push off the front leg */
+    if (!this.going) this.nol = !!i.nose; this.rock = clamp((this.rock || 0) + (this.going ? DT / .20 : this.nol ? (this.rock < .3 + .5 * this.load ? DT / .30 : 0) : -DT / .22), 0, 1);
+    { const r = this.rock * this.rock * (3 - 2 * this.rock); this.u = .56 * Math.min(1, r * 1.6); this.tip = -44 * D * r; this.y = DECK + .05 * (this.u / .71) ** 2; }        // up onto the nose, tail right off the boards
+    this.t += DT; this.sc += this.v0 * DT; if (!this.clicked && this.sc >= this.corner.se) { this.clicked = this.t; this.ticks = (this.ticks || 0) + 1; }
+    this.load = clamp(this.load + (i.load ? DT / .32 : -DT / .25), 0, 1); this.dockPose();
+    const h = this.pts[16], e = this.pts[17], hz = Math.sqrt(Math.max(0, this.rope * this.rope - (CABLE_H - h[1]) ** 2)), d = Math.hypot(e[0] - h[0], CABLE_H - h[1], e[2] - h[2]); this.slack = clamp(this.rope - d, 0, 9); if (!this.tight && this.clicked && d > this.rope - .12) this.tight = this.t;
+    this.left = Math.max(0, (Math.sqrt(Math.max(0, hz * hz - (e[0] - h[0]) ** 2)) - (this.sc - this.corner.se)) / this.v0);      // seconds until it goes tight
+        let jump = false; if (!this.going && this.was && !i.load && this.load > .3) { if (!this.tight && this.left > .42) this.early = this.t; else jump = true; } this.was = i.load;
+    /* a nollie finishes rocking over the nose first, then he springs off it */
+    if (jump && this.nol) { this.going = { q: this.tight ? this.t - this.tight : -this.left }; jump = false; }
+    if (this.going) { if (this.rock < 1 || (this.going.n = (this.going.n || 0) + 1) < 11) return; jump = true; }
+    if (this.tight && i.load && this.load > .5 && !jump) {                   // stayed low: the rope slides him off the end of the dock
+      Object.assign(this, { phase: 'air', starting: true, exited: true, slide: true, low: true, lowT: 0, vy: 0, vx: 2.6, y: DECK, pt: 0, thLock: 0, nol: false, startT: 0, startGood: false }); return; }
+    if (jump || this.tight) { const q = this.going ? this.going.q : this.tight ? this.t - this.tight : -this.left; if (jump) { if (this.nol) { this.y += this.u * Math.sin(-this.tip); this.tail = 1; } const good = Math.abs(q) < .2; this.phase = 'air'; this.starting = true; this.exited = true; this.vy = (this.nol ? 2.45 : 2.7) + (good ? .5 : 0); this.vx = good ? 3.4 : 2.4; this.pt = 0; this.load = 0; this.thLock = 0; this.startT = q; this.startGood = good; } else if (this.tight && this.t > this.tight + .6) { this.vx = 4.5; this.vy = .4; this.chiV = 2.2; this.bail('The rope went tight while you were standing up, and pulled you in. Bend your knees at the click, then jump, or stay low and slide.'); } }
+  }
+  splash() {
+    if (this.olly) { const r = this.res; super.splash(); if (this.phase === 'bail') return; this.res = this.resF; this.olly = false; this.exited = false; this.landT = 0; this.landO = this.t; if (Math.abs(Math.round(this.thT / Math.PI)) % 2) this.oddT = this.t; else { const n = Math.round(this.thT / (2 * Math.PI)); this.th -= n * 2 * Math.PI; this.thT = 0; this.handK += n; }
+      const name = (this.sw ? 'Switch ' + nameTrick(r).toLowerCase() : nameTrick(r)), n = Math.abs(r.spin) / 180, again = this.seen[name] || 0; this.seen[name] = again + 1; const two = n > 0 && this.both(name); this.add(name, Math.max(10, Math.round(((n ? [0, 120, 300, 520][n] || 700 : r.wall ? 140 : 30) + (r.ral ? 380 + 420 * r.flips + 60 * n : 0) + 70 * Math.max(0, r.peak - .8) + (r.blind ? 80 : 0) + held(r)) / Math.pow(2, again) * (this.sw ? 1.3 : 1) * (two ? 1.5 : 1) / 10) * 10), { again, bonus: 0, two, res: r, olly: 1, held: r.grab ? r.grabT[r.grab] : 0, peak: r.peak }); if (this.oddT) { this.oddT = 0; this.flipStance(); } return; }
+    if (!this.starting) return super.splash(); const soft = this.slide; { const n = this.slide ? 'Slide start' : this.nol ? 'Nollie start' : 'Clean start', p = this.slide ? 20 : (this.nol ? 50 : 0) + (this.startGood ? 30 : 0); this.slide = false; if (p) this.add(n, p, { st: -1, again: 0, bonus: 0 }); }  Object.assign(this, { nol: false, going: null, rock: 0, tail: 0, starting: false, exited: false, phase: 'water', y: 0, hit: soft ? 0 : .7, hitT: 0, landT: 0, thT: 0, om: 0, vy: 0 }); }
+  again() { this.corner = null; this.atStart = false; this.settle = false; this.flash++; this.aim = false; this.aimFor(this.lane); this.toDock(.5); }          // missed the start: straight back to the dock
+  next() { if (this.s3) return; if (Math.abs(Math.round(this.thT / Math.PI)) % 2) this.flipStance(); this.aim = false; this.aimFor(this.lane, Math.max(this.S0, this.s0 + this.feature.len + .1)); }
+  add(name, pts, more) { this.score += pts; this.log.push({ name, pts, t: this.t, lap: this.laps, st: this.st, lane: this.lane, s: this.S0, ...more }); }
+  overDock() { const k = this.corner; return !!k && (this.wp[0] - k.E[0]) * -k.d2[1] + (this.wp[1] - k.E[1]) * k.d2[0] > START - 1.0; }
+  step(i) {
+    if (this.slide && this.phase === 'air') { if (this.overDock()) { this.y = DECK; this.vy = .06; } else { this.vy = Math.min(this.vy, -.5); this.tip -= 1.5 * DT; } }          // flat along the boards, then the nose tips off the end into the water
+    /* a slide start is never a jump: he stays down on bent knees into the water, and only stands up once he is riding */
+    if (this.low) { if (this.phase === 'water' && !this.lowT) this.lowT = this.t; if (this.lowT && this.t > this.lowT + .9 && !i.load) { this.low = false; } i = { ...i, load: false }; }
+    if (this.phase === 'dock') { this.done = false; return this.dock(i); }
+    if (this.starting || this.S0 < 8) i = { ...i, rotL: false, rotR: false, flip: false, grab: null };
+    this.loose = !!i.loose; this.sideNow(); this.free = this.phase === 'water' && (this.x < (this.aim ? -19 : 30) || this.landT > 0 || this.S0 < 8);
+    const wet = this.phase === 'water', far = wet && (this.x < -15 || this.landT > 0 || !this.aim), carve = far || (wet && this.x < -6 && !i.load && !this.pushT);
+    const here = !this.feature.none && this.s0 < this.next_.sa && this.x < this.rail.L && (this.aim || Math.abs(this.z + this.zf) > 4.5 || this.S0 < this.next_.sa - 46);        // still riding for a feature on this straight
+    if (!this.corner && !this.s3 && wet && !this.landT && !this.starting && !here && this.S0 > this.next_.sa - 46 && (this.x < -9 || this.x > this.rail.L)) this.cornerIn(); this.wire();
+    this.hot = !this.corner && this.leg % NT > 3 ? 1 : 0;        // the last two straights run in to the motor tower, where the wire is tightest
+    this.hold = 1; if (this.corner) i = this.cornerStep(i);
+    else if (carve) { const h = i.turn || 0, out = this.z + this.zf, a = Math.abs(out);
+      if (h && this.S0 > 6) i = { ...i, auto: !i.loose && out * h > 0 && this.aim && this.x > -13 && a > SIDE - .4, edge: h }; if (out * h > 0) this.hold = clamp((i.loose ? 12.9 - a : 11.77 - a) / 1.6, 0, 1); }        // hold a turn to carve, with or without a crouch; out at the feature the line holds itself
+    /* a surface 180 between features changes which foot leads */
+    if (wet && this.x < -20 && i.swap && !this.wasT && !this.landT && !this.rev && !this.load && this.S0 > 8) this.rev = 1; this.wasT = i.swap;
+    if (this.rev) { if (this.phase !== 'water') { this.rev = 0; } else { this.thT = Math.min(Math.PI, this.thT + 7 * DT); i = { ...i, load: false, rotL: false, rotR: false }; if (this.th > Math.PI - .04) { this.rev = 0; this.flipStance(); } } }
+    /* the spray: down and a turn together. He lays it over, kicks the tail out and throws a wall of water off the outside of the corner */
+    { const on = wet && !this.starting && !this.atStart && this.S0 > 12 && !this.s3 && i.tail && Math.abs(i.turn || 0) > .5 && this.vx > 4; this.spry = clamp((this.spry || 0) + (on ? DT / .16 : -DT / .25), 0, 1); if (!this.corner) this.slT = 0; else if (on) { this.slT = (this.slT || 0) + DT; if (this.slT > .45 && this.slC !== this.corner) { this.slC = this.corner; const k = this.seen['Corner spray'] || 0; this.seen['Corner spray'] = k + 1; this.add('Corner spray', Math.max(20, Math.round(120 / Math.pow(2, k / 3) / 10) * 10), { again: k, bonus: 0, hop: 1 }); } } }
+    /* a 360 with the board flat on the water. He lets the rope draw him in towards the cable and keeps his weight on the trailing edge, his toes when he rides back with the cable behind him, so the leading edge stays clear */
+    const clear = wet && !this.corner && !this.starting && !this.rev && !this.pushT && this.S0 > 12 && this.S0 < this.next_.sa - 55 && (!this.aim || this.x < -15 || this.x > this.rail.L + 1) && !(this.landT && this.landT < .25);
+    if (i.spin && !i.tail) this.ask3 = { d: Math.sign(i.spin), t: this.t }; if (this.ask3 && this.t - this.ask3.t > .45) this.ask3 = 0;
+    if (this.ask3 && !this.s3 && clear) { this.s3 = { d: this.ask3.d, a: 0, t: 0, sw: this.sw }; this.ask3 = 0; }
+    if (this.s3) { const s = this.s3; if (this.phase !== 'water' || this.corner) { this.s3 = 0; const n = Math.round(this.th / (2 * Math.PI)); this.th -= n * 2 * Math.PI; this.handK += n; this.thT = 0; }
+      else { s.t += DT; const q = Math.min(1, s.t / .95), a = 2 * Math.PI * q * q * (3 - 2 * q); this.th += s.d * (a - s.a); s.a = a; this.thT = this.th; i = { ...i, load: false, rotL: false, rotR: false, auto: false, turn: 0, edge: .24 * Math.sign(this.z + this.zf || 1) }; this.hold = 0; if (Math.abs(this.z + this.zf) > 1.5) this.vz += (-1.6 * Math.sign(this.z + this.zf) - this.vz) * Math.min(1, 3.2 * DT);
+        if (q >= 1) { this.s3 = 0; const n = Math.round(this.th / (2 * Math.PI)); this.th -= n * 2 * Math.PI; this.handK += n; this.thT = 0; const name = `${s.sw ? 'Switch surface' : 'Surface'} ${s.d > 0 ? 'frontside' : 'backside'} 360`, k = this.seen[name] || 0, two = this.both(name); this.seen[name] = k + 1; this.add(name, Math.max(10, Math.round(220 * (s.sw ? 1.3 : 1) * (two ? 1.5 : 1) / Math.pow(2, k) / 10) * 10), { again: k, bonus: 0, two, hop: 1, res: { spin: 360 * s.d, flips: 0, peak: 0, path: [], s3: 1 } }); } } }
+    /* not loading means not hitting it: he pulls out and rides past */
+    if (this.phase === 'water' && !this.corner && !this.wide && !this.landT && i.auto && !i.load && !this.pushT && this.x > this.lineX() - .4 && this.x < 1 && (!i.loose || Math.abs(this.z) < .7)) this.vz += (this.sg * 2.6 - this.vz) * Math.min(1, 10 * DT);
+    this.sideKick(); const x0 = this.x, z0 = this.z; super.step(i); this.done = false; this.overClaudia(i); this.nibble(); if (this.cl && this.cl.lock) this.techWait = (this.techWait || 0) + 1; else this.techWait = 0; if (this.techWait > 2) this.onTech();
+    if (this.hopped) { const q = this.hopped, n = (this.sw ? 'Switch rail hop' : 'Rail hop') + (q.spin ? (q.spin > 0 ? ' front ' : ' back ') + Math.abs(q.spin) : '') + (q.grab ? ' ' + (q.grabs.length ? q.grabs : [q.grab]).map(g => ({ indy: 'indy', stale: 'stalefish', method: 'method', tailg: 'tail grab', noseg: 'nose grab' })[g]).join(' to ') : ''), a = this.seen[n] || 0; this.seen[n] = a + 1; this.hopped = null;
+      this.add(n, Math.max(10, Math.round((60 + 70 * q.h + Math.abs(q.spin) / 90 * 90 + (q.grab ? 90 + 260 * Math.min(1.2, q.held) : 0)) * (this.sw ? 1.3 : 1) / Math.pow(2, a) / 10) * 10), { again: a, bonus: 0, held: q.held, hop: 1 }); } if (this.corner) this.cornerAfter(x0, z0);
+    if (this.rail.sel && this.phase === 'rail' && this.x > 11.5 && !this.rail.paid) { this.rail.paid = true; this.add('Pool gap to ' + (this.rail.sel < 0 ? 'left' : 'right') + ' rail', 300, { again: 0, bonus: 0, hop: 1 }); }
+    const r = this.res;
+    if (this.phase === 'bail') {                                    // a fall ends the run, unless he never got off the dock
+      const dockFall = !this.laps && this.S0 < 14; if (dockFall) { if (this.bt > 2) this.again(); }
+      else { if (!this.scored && this.bt > .5) { this.scored = true; this.add(r.taco ? 'Taco' : r.edge, 0, { fail: r.fail, res: r }); } if (this.bt > 24) this.done = true; this.over = this.over || this.t; }
+    }
+    else if (this.phase === 'water' && !this.over) {
+      if (r.landed && !this.scored && r.idle && Math.abs(r.spin) < 90 && !r.flips && !r.grab) { this.scored = true; this.streak = 0; }      // just rolled over it: nothing scored
+      if (r.landed && !this.scored) { this.scored = true; const name = (this.sw ? 'Switch ' : '') + (n => this.sw ? n[0].toLowerCase() + n.slice(1) : n)(nameTrick({ ...r, u: lockU(r) }).replace(r.gap ? /^Straight air$/ : /^$/, 'Big ollie')) + (r.to && r.to !== 'the flat' ? r.gap === 'in' ? ' into the pool gap' : ' to ' + r.to : r.gap === 'out' ? ' out of the pool gap' : ''), p = points(r, name, this.seen); if (this.sw) p.pts = Math.round(p.pts * 1.3 / 10) * 10; this.streak++; const bonus = Math.min(5, this.streak - 1) * 10, two = this.both(name); this.add(name, Math.round(p.pts * (1 + bonus / 100) * (two ? 1.5 : 1) / 10) * 10, { again: p.again, bonus, two, res: r, dist: r.dist, held: r.grab ? r.grabT[r.grab] : 0, peak: r.kick ? r.peak : 0 }); }
+      if (!this.corner && (this.landT > 1.1 || this.x > this.rail.L + 7)) this.next();
+    }
+  }
+  /* the same trick landed both regular and switch in one run is worth half as much again, once each way round */
+  both(name) { const b = name.replace(/^Switch /, '').toLowerCase(), w = this.ways || (this.ways = {}), m = w[b] || (w[b] = {}); m[this.sw ? 's' : 'r'] = 1; if (m.s && m.r && !m.paid) { m.paid = 1; return true; } return false; }
+  suggest() { if (this.coach && !this.focus) { const c = this.coach(); if (c) return c; } const F = this.focus && TRICKS[this.focus]; if (F && !F.flat && !!F.k === this.kick && (F.k && !F.flip || F.side === this.side)) return this.focus;       // the trick he picked, wherever it fits
+    const l0 = this.kick && (this.feature.k === 4 || this.feature.k === 5) ? ['air', 'indy', 'k_fs180', 'tailg'] : this.kick ? (this.side === 'fs' ? KICK.filter(q => q !== 'ffront').map(q => q === 'tantrum' ? 'tsroll' : q) : KICK) : this.side === 'fs' ? RAIL_FS : RAIL_BS, done = this.done_ || (this.done_ = {}), key = this.st + this.lane, l = l0.map((_, i) => l0[(i + this.laps * 2) % l0.length]); if (!done[key]) { const used = Object.values(done); done[key] = l.find(k => !used.includes(k)) || l[l.length - 1]; } return done[key]; }
+}
+/* which way a good rider would be steering right now: out to the gap, then in. + is right */
+function cornerHint(s, lead = 0) {
+  if (!s.corner) return 0; const c = s.corner, w = s.wp, y2 = s.yaw0 - c.turn, dx = c.gate[0] - w[0], dz = c.gate[1] - w[1], d = Math.hypot(dx, dz), ahead = dx * Math.cos(s.yaw) + dz * Math.sin(s.yaw);
+  const want = s.gate || s.click || d < 3.2 + lead || ahead < 0 ? y2 : Math.atan2(dz, dx) + .16, e = wrap(want - s.yaw); return Math.abs(e) < .05 ? 0 : clamp(e * 3, -1, 1);
+}
+class LapPilot {
+  /* want: which features he is after. Otherwise he takes whatever he can reach next */
+  constructor(s) { this.s = s; this.want = null; this.key = ''; this.go = null; }
+  plan() { const s = this.s, S = s.S0, now = (s.z + s.zf) * s.mir; if (this.go && this.go.end > S && !(s.landT && S > this.go.s0)) return this.go; let b = null; for (const f of STATIONS) { if (this.want && !this.want(f)) continue; const L = f.s0 + Math.floor(S / TOTAL) * TOTAL; for (const s0 of [L, L + TOTAL]) { const d = s0 - S, far = Math.abs(f.o - now); if (d < 15 + far * 1.75 || (b && s0 >= b.s0)) continue; b = { f, s0, end: s0 + f.len }; } } return this.go = b; }
+  input() {
+    const s = this.s; if (s.corner && !s.atStart && s.phase !== 'bail' && s.phase !== 'dock') return { auto: false, edge: 0, lean: 0, turn: cornerHint(s) * s.mir };
+    if (s.phase === 'dock') return { load: !!s.clicked && s.t > s.clicked + .15 && s.left > .06 && !s.tight, nose: !!s.nollie && !!s.clicked }; const k = s.laps + '.' + s.st + s.lane; if (k !== this.key) { this.key = k; this.p = new Pilot(s, TRICKS[s.suggest()]); } const i = this.p.input(), g = this.plan(), on = g && s.feature.id === g.f.id && s.aim; if (s.phase === 'water' && !on) i.load = false;
+    if (g && s.phase === 'water' && !s.landT && !s.starting && !s.rev) { const d = g.s0 - s.S0, sd = Math.sign(g.f.o), o = (s.z + s.zf) * s.mir * sd; if (d > 14 && d < 24 + (SIDE - o) * 2.3 && o < SIDE) i.turn = sd * s.mir; } return i;
+  }
+}
+/* the white walkway across the far end, for walking back round. From the north bank to the south, behind the towers */
+const WAY = [[96, 236], [80, 330]].map(m);
+root.Lake = { ground, setShore, TERRACE, WAY, CARS, WALK, SUNNY, clearBank, CORNERS, cornerHint, LAKE, NORTH, ISLAND, FLOATS, TOWERS, PATH, TOTAL, along, place, STATIONS, ORIGINAL, WHAT, HOME, LEGS, MOST, slot, lenOf, cleanPark, setPark, SIDE, START, AHEAD, DECK, Lap, LapPilot, U, OX, OY, m, points };
+})(typeof window === 'undefined' ? globalThis : window);
