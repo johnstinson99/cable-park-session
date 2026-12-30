@@ -21,7 +21,7 @@
   }, 1000); 
   const reboot = () => { log('restart pressed', state()); save(false); try { location.reload(); } catch (e) { log('reload refused', e.message); show(); } };
   addEventListener('DOMContentLoaded', () => {
-    for (const id of ['reboot', 'oops-go']) $(id).onclick = reboot; for (const id of ['oops-rep', 'rep-open']) $(id).onclick = show; $('oops-x').onclick = () => $('oops').classList.remove('on'); $('rep-x').onclick = () => $('rep').classList.remove('on');
+    $('oops-go').onclick = reboot; $('reboot').onclick = () => { try { log('restart pressed', state()); window.anew(); } catch (e) { reboot(); } }; for (const id of ['oops-rep', 'rep-open']) $(id).onclick = show; $('oops-x').onclick = () => $('oops').classList.remove('on'); $('rep-x').onclick = () => $('rep').classList.remove('on');
     $('rep-copy').onclick = () => { const t = $('rep-text'), ok = () => { $('rep-copy').textContent = 'Copied'; setTimeout(() => $('rep-copy').textContent = 'Copy report', 1600); }, by = () => { t.focus(); t.select(); let y = false; try { y = document.execCommand('copy'); } catch (e) {} if (y) ok(); else $('rep-copy').textContent = 'Press Ctrl+C'; }; try { navigator.clipboard.writeText(t.value).then(ok, by); } catch (e) { by(); } };
   });
   window.DIAG = { log, report, get trouble() { return trouble; } };

@@ -49,7 +49,7 @@ for (const k in BOXES) BOXES[k].L = BOXES[k].p[BOXES[k].p.length - 1][0];
 function poolgap() {
   const b = BOXES.poolgap, line = (P, x) => { let i = 1; while (i < P.length - 1 && P[i][0] < x) i++; const a = P[i - 1], c = P[i]; return a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0]); };
   const SIDE = { '-1': [[10.6, 1.25], [11.3, 1.25], [11.6, 1.30], [12.1, 1.48], [12.59, 1.66], [13.09, 1.63], [18.2, .55]], 1: [[10.6, 1.25], [10.9, 1.25], [11.1, 1.31], [11.6, 1.50], [12.1, 1.68], [12.4, 1.75], [18.2, 1.75]] };
-  const R = { box: 'poolgap', w: b.w, lip: 0, bar: false, sel: 0, get L() { return this.sel ? 18.2 : b.L; }, zt(x) { return this.bar && x < 3.12 ? .5 : this.sel && x > 7 ? this.sel * 2.25 : 0; },
+  const R = { box: 'poolgap', w: b.w, lip: 0, bar: false, sel: 0, lane: -.6, get L() { return this.sel ? 18.2 : b.L; }, zt(x) { return x < 3.12 ? this.bar ? .5 : this.lane : this.sel && x > 7 ? this.sel * 2.25 : 0; },
     top(x) { if (x < 0 || x > this.L) return null; if (this.bar && x < 3.12) return .68 + .287 * x; if (this.sel && x > 10.6) return line(SIDE[this.sel], x); return line(b.p, x); }, slope(x) { const f = q => { const a = this.top(clamp(q - .12, 0, this.L)), c = this.top(clamp(q + .12, 0, this.L)); return Math.abs(c - a) > .3 ? 0 : (c - a) / .24; }; return Math.atan((f(x - .2) + f(x) + f(x + .2)) / 3); } };
   return R;
 }
@@ -408,6 +408,7 @@ class Sim {
       this.phi += (this.edge * lerp(21 + 9 * this.load, 70, Math.max(this.dig || 0, .8 * (this.spry || 0))) * D - this.phi) * Math.min(1, dt * 7);        // 70 degrees over is 20 off the water this.phiV = 0;
       this.chi += (-13 * D - this.chi) * Math.min(1, dt * 6); this.u += (0 - this.u) * Math.min(1, dt * 8); this.tip += (0 - this.tip) * Math.min(1, dt * 8);
       if (popped && R.box === 'poolgap' && !this.free && !this.exited && !this.landT && this.poolJump && this.offClaudia(popped, i)) popped = 0;
+      if (R.box === 'poolgap' && !R.bar && !this.exited && !this.free && this.x > -4 && this.x < .4) { const w = this.z * (this.mir || 1), g = w > .5 ? 1 : -1; R.lane = g > 0 ? 1.45 : -.6; if (Math.abs(w) < 2.6 && Math.abs(w - .5) < .85 && !this.load && this.x > -2.6) this.vz += (g * 2.4 * (this.mir || 1) - this.vz) * Math.min(1, 12 * dt); }        // the round rail stands over the up ramp, so he rides up one side of it or the other. Only a jump puts him on it
       if (popped && R.box === 'poolgap' && !this.free && this.x < -.4 && this.x > -11) R.bar = true;        // jumping at it takes him onto the round rail
       if (popped && !this.kick && c.assist > 0 && this.x < -.8 && this.x > -11 && !this.free) { const t = Math.max(.16, (.5 - this.x) / Math.max(4, this.vx)), y = R.top(.5) + .24, need = Math.min(6.4, (y + 4.5 * t * t) / t), T = Math.max(t, (R.L * .5 - this.x) / Math.max(4, this.vx)); popped = Math.max(need, Math.min(popped, (y + 4.5 * T * T) / T, 6.4)); }        // however long he was down, he comes down on it, not past it
       /* the long curved side of the tech rail works like a kicker: ride at it across the water and it throws him up and over */
@@ -512,7 +513,7 @@ class Sim {
          if (this.hop) { this.hopTh = Math.round(this.thT / (90 * D)) * 90; this.hopG = {}; this.hopY0 = this.y; this.hopPk = 0; } this.vy = popped ? Math.min(up, this.hop ? 4.1 * room : 9) : this.vx * Math.tan(sl) * .55; r.held = this.thLock = Math.round(this.th / (90 * D)) * 90;
         if (r.on == null) r.on = r.held; this.vz = 0;
         r.u = lockU(r);
-        if (across > .3 && !dir && Math.abs(this.thT - this.th) < .3 && c.assist > 0 && !i.auto) this.thT = Math.round((this.thT - Math.sign(r.on || 1) * 90 * D) / (180 * D)) * 180 * D; // assist: turn back to forward
+        if (across > .3 && !dir && Math.abs(this.thT - this.th) < .3 && c.assist > 0 && !i.auto && !this.loose) this.thT = Math.round((this.thT - Math.sign(r.on || 1) * 90 * D) / (180 * D)) * 180 * D; // assist in the single-trick practice only. In the park nobody turns the board back but the rider: land it sideways and it catches
       }
     } else if (this.phase === 'bail') {
       this.bt += dt; if (!this.doll) this.doll = new Doll(this, this.pts, this.pts0 || this.pts); const d = this.doll;
@@ -549,7 +550,7 @@ class Sim {
     if (into > -1) this.brushT = this.t; this.vz = g * Math.max(1.3, this.vz * g); if (Math.abs(this.z) < .75) this.z += g * 1.4 * DT; this.hopZ = 0; return true;
   }
   touching() {
-    if ((this.wall || this.cl || this.fallOut) && this.phase === 'air' || this.onS) return;
+    if ((this.wall || this.cl || this.fallOut) && this.phase === 'air' || this.onS || this.sb && this.t - this.sb.t < .1) return;
     const p = this.pts, on = this.phase === 'rail' || this.phase === 'ramp', R = this.rail, chk = (v, r) => { const h = this.wide ? kickHit(R, v, r) : railHit(this.cfg, R, v, r); return h && h[0] > .045; };
     if (p[0][0] < -1.5 || p[0][0] > R.L + 1.5) return;
     if (this.kick) {                                    // the board is under him, so it is always the board that meets the kicker, never his legs or body
