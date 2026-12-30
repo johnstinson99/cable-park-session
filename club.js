@@ -60,7 +60,7 @@ root.makeDock = ({ THREE, world, mesh, mat, Lake, plank }) => {
 
   /* the queue: long rails running down the platform beside the lake, open at alternate ends, so you walk down one lane, back up the next and down the last to the pads */
   const rail = (x0, z0, x1, z1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.5)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; bar([x, Y, z], [x, Y + 1.02, z], .025, steel); } const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0); for (const [y, h, m] of [[1.05, .07, brown], [.55, .035, steel]]) { const o = bx((x0 + x1) / 2, Y + y, (z0 + z1) / 2, L + .06, h, m === brown ? .11 : .035, m); o.rotation.y = ry; } };
-  rail(3.5, back + .9, 3.5, end - .2); rail(2.1, 13.4, 2.1, 19.0); rail(.6, 14.8, .6, end - .2); rail(-.85, 13.4, -.85, end - .2); rail(-.85, 13.4, 2.1, 13.4);
+  rail(3.5, back + .9, 3.5, end - .2); rail(2.1, 15.3, 2.1, 19.0); rail(.6, 16.6, .6, end - .2); rail(-.85, 15.3, -.85, end - .2); rail(-.85, 15.3, 2.1, 15.3);
 
   /* stools behind the rail for anyone watching */
   F.stools.forEach(([x, z], i) => { const m = mat(i % 2 ? '#f1efe9' : '#c8202b', .45); const s = mesh(new THREE.CylinderGeometry(.17, .18, .05, 14), m, G, false); s.position.set(x, Y + .68, z); for (const [p, q] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) bar([x + p * .10, Y + .66, z + q * .10], [x + p * .20, Y, z + q * .20], .018, m); for (const [p, q, r, t] of [[1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1], [-1, 1, 1, 1]]) bar([x + p * .165, Y + .24, z + q * .165], [x + r * .165, Y + .24, z + t * .165], .013, m); });
