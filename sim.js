@@ -3,6 +3,7 @@
    The sim always thinks in REGULAR stance (left foot forward, toes to +z). Goofy is a mirror image, done by the view.
    th = board yaw, positive = anticlockwise from above = FRONTSIDE for a regular rider. */
 (function (root) {
+const x_ = s => s.x > -26 && s.x < 0 && Math.abs(s.z) < 3.2;
 const D = Math.PI / 180, G = 9.81, M = 80, ROPE = 15, CABLE_H = 9.5, DT = 1 / 120;
 const PUSH = .11;                                      // legs drive for this long before the board leaves
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -375,15 +376,20 @@ class Sim {
 
     const sn = Math.sin(this.th), cs = Math.cos(this.th), nz = -sn, across = sn * sn;
     if (this.phase === 'water') {
-      const e = i.auto ? this.lineEdge() : clamp(i.edge, -1, 1); this.edge += (e - this.edge) * Math.min(1, dt * 7);
+      const e = i.auto ? this.lineEdge() : clamp(i.edge, -1, 1);
+      /* a progressive edge: he leans in gently and it builds the longer it is held. Letting go, or steering the last few metres to a feature, answers at once */
+      const on_ = this.loose && !i.auto && Math.abs(e) > .15 && !(this.digS_ && Math.sign(e) !== this.digS_), quickE = !this.loose || Math.abs(e) < Math.abs(this.edge) || this.aim && this.x > -9; this.digS_ = Math.abs(e) > .15 ? Math.sign(e) : 0; this.prog = on_ ? Math.min(1, (this.prog || 0) + dt / 1.1) : Math.max(0, (this.prog || 0) - dt / .25);
+      this.edge += (e - this.edge) * Math.min(1, dt * (quickE ? 7 : 1.6 + 5 * this.prog));
       const pastRail = this.x > 0; this.shy(dt, i.auto);
       this.vx += (Tx - this.cw * (1 + .35 * Math.abs(this.edge)) * this.vx * Math.abs(this.vx)) / M * dt;
-      { const e = i.auto ? 0 : this.edge, sg = Math.abs(e) > .3 ? Math.sign(e) : 0; if (sg && sg !== this.digS) { this.digS = sg; this.dig *= .2; } this.dig = clamp((this.dig || 0) + (sg ? dt / (this.hot ? 1.25 : 1.7) : -dt / .45), 0, 1); }       // the longer he holds it, the lower he gets
+      { const e = i.auto ? 0 : this.edge, sg = Math.abs(e) > .3 ? Math.sign(e) : 0; if (sg && sg !== this.digS) { this.digS = sg; this.dig *= .2; } const deep = this.loose && Math.abs(e) < .74 ? .32 : 1; this.dig = clamp((this.dig || 0) + (!sg ? -dt / .45 : this.dig > deep ? -dt / .9 : Math.min(deep - (this.dig || 0), dt / (this.hot ? 1.25 : 1.7))), 0, 1); }       // the longer he holds it, the lower he gets
       const big = this.corner && this.click ? 0 : this.dig * this.dig, ws = Math.hypot(this.vx, this.vz); if (big && this.L > this.rope - .6) this.vx += Math.max(0, this.v0 + .5 * big - this.vx) * 1.5 * dt;
       this.pw = Math.max((this.pw || 0) - dt * (this.pw || 0) / 2.4, clamp((ws / this.v0 - 1.04) / .34, 0, 1) * this.dig);       // power stored in the edge, which fades once he flattens off
-      this.vz += (this.edge * (this.hold ?? 1) * (6.5 + 2.6 * this.load + 7.5 * big) - 2.4 * this.vz + Tz / M) * dt; { const h = this.cl && this.onS ? this.claudiaAt(this.x, this.z) : null; if (h != null && h > .03) { this.y += clamp(h - this.y, -7 * dt, 7 * dt); this.vz += this.bankZ * 5 * dt; } else { this.onS = false; this.y += (0 - this.y) * Math.min(1, dt * 20); } } this.vy = 0;
+      this.vz += (this.edge * (this.hold ?? 1) * (6.5 + 2.6 * this.load + 7.5 * big + (this.loose ? 12.5 * this.prog * this.prog * (1 - big) * clamp((1 - Math.abs(this.edge)) / .3, 0, 1) : 0)) - 2.4 * this.vz + Tz / M) * dt; { const h = this.cl && this.onS ? this.claudiaAt(this.x, this.z) : null; if (h != null && h > .03) { this.y += clamp(h - this.y, -7 * dt, 7 * dt); this.vz += this.bankZ * 5 * dt; } else { this.onS = false; this.y += (0 - this.y) * Math.min(1, dt * 20); } } this.vy = 0;
       /* flattening off just before a kicker after a hard cut: the board tracks onto the ramp instead of sliding on past it */
       if (this.kick && this.loose && !this.exited && !this.landT && !this.free && this.x > -5 && this.x < 0 && Math.abs(i.edge || 0) < .3 && this.pw > .15) { const t = Math.max(.1, -this.x / Math.max(4, this.vx)), m = R.w / 2 - .35, zp = this.z + this.vz * t; if (Math.abs(zp) > m && Math.abs(zp) < m + 1.8) this.vz += clamp((Math.sign(zp) * m - this.z) / t - this.vz, -34 * dt, 34 * dt); }
+      /* an easy edge settles onto the line of the rail ahead, where a hard one would carve on past it */
+      if (this.loose && !this.kick && this.aim && !this.exited && !this.landT && !this.free && x_(this) && Math.abs(i.edge || 0) < .74) this.vz += clamp(-9 * this.z - 5 * this.vz - this.edge * 9, -13, 13) * (1 - Math.abs(this.z) / 3.2) * dt;
       this.phi += (this.edge * lerp(21 + 9 * this.load, 70, Math.max(this.dig || 0, .8 * (this.spry || 0))) * D - this.phi) * Math.min(1, dt * 7);        // 70 degrees over is 20 off the water this.phiV = 0;
       this.chi += (-13 * D - this.chi) * Math.min(1, dt * 6); this.u += (0 - this.u) * Math.min(1, dt * 8); this.tip += (0 - this.tip) * Math.min(1, dt * 8);
       if (popped && R.box === 'poolgap' && !this.free && !this.exited && !this.landT && this.poolJump && this.offClaudia(popped, i)) popped = 0;
@@ -391,8 +397,13 @@ class Sim {
       if (popped && !this.kick && c.assist > 0 && this.x < -.8 && this.x > -11 && !this.free) { const t = Math.max(.16, (.5 - this.x) / Math.max(4, this.vx)), y = R.top(.5) + .24; popped = clamp((y + 4.5 * t * t) / t, popped, 6.4); }
       /* the long curved side of the tech rail works like a kicker: ride at it across the water and it throws him up and over */
       if (R.box && R.box.startsWith('techrail') && this.lap && !this.exited && !this.landT && this.x > 1.6 && this.x < R.L - 2.5 && this.z * this.sg > 0 && Math.abs(this.z) < 1.55 && -this.vz * this.sg > 1.1) { const into = -this.vz * this.sg; this.ollie(); this.wall = this.res.wall = true; this.hop = false; this.hopZ = 0; this.pt = 0; this.phase = 'air'; this.vy = clamp(4.3 + .16 * into + .7 * (this.held || this.load), 4.3, 5.6); this.vz = -this.sg * clamp(into * 1.55, 3.4, 6.8); this.hit = .3; this.hitT = 0; this.load = 0; return void (this.x += this.vx * dt, this.y += this.vy * dt, this.z += this.vz * dt, this.pts0 = this.pts, this.pose(i)); }
+      /* a rail coming up that he is carving towards: letting go takes him across onto it, however hard the edge. Away from a rail, the same edge throws a raley */
+      if (this.loose && this.free && !this.kick && !this.feature?.none && !this.exited && !this.landT && !this.corner && this.x > -9 && this.x < 0 && Math.abs(this.z) < 1.4) { this.aim = true; this.free = false; }        // right on the line of a rail: a jump here is for the rail
+      this.toRail = false; if (popped && this.lap && this.loose && !this.kick && R.box !== 'poolgap' && !this.feature?.none && !this.exited && !this.landT && !this.s3 && !this.corner && this.x > -9.5 && this.x < -.6) { const t = Math.max(.2, (.7 - this.x) / Math.max(4, this.vx)), z = this.z, sgz = Math.sign(z), w = this.wide ? R.w / 2 - .9 : 0, gap = Math.max(0, Math.abs(z) - w);
+        if (gap > .5 && gap < .2 + 5.5 * t && (gap < 1.6 || gap < Math.min(5, .9 + 4.1 * t) && !((i.edge || 0) * sgz > .3) && (this.vz * sgz < .4 || this.edge * sgz < -.3))) { this.toRail = true; this.free = false; this.aim = true; const y = R.top(.7) + .42; popped = clamp((y + 5.1 * t * t) / t, 3, 7.2); this.vz = clamp(-sgz * gap / (t * .86), -7, 7); this.pw = 0; } }
       const outer = !this.kick && this.z * this.cz < 0 && Math.abs(this.z) < (this.wide ? R.w / 2 : 0) + 2.6 && this.x > -7 && this.x < R.L - 2.5 && !(i.edge * Math.sign(this.z) > .3);        // on the far side from the wire, near enough for the rope to bring him in over it
-      if (popped && this.loose && !this.free && !outer && Math.abs(this.z) > (this.wide ? R.w / 2 + .5 : 1.3) && !(this.beside() && i.edge * Math.sign(this.z) < -.3)) this.free = true;        // jumping beside a feature is just an ollie, unless he is steering at it
+      if (popped && this.loose && !this.free && !this.toRail && !outer && Math.abs(this.z) > (this.wide ? R.w / 2 + .5 : 1.3) && !(this.beside() && i.edge * Math.sign(this.z) < -.3)) this.free = true;        // jumping beside a feature is just an ollie, unless he is steering at it
+      if (popped && this.lap && this.loose && !this.free && !this.toRail && this.x > .5 && this.pw > .5 && Math.abs(i.edge || 0) > .74 && this.beside()) this.free = true;        // alongside it on a really hard edge: he goes clean over
       const side = popped && !this.free && this.beside(); this.hopZ = 0;
       if (side) { const v = this.hopOn(popped); if (v) { popped = v; this.res.side_ = true; } else this.free = true; }
       const hard = this.pw > .34 && Math.abs(this.edge) > .45 && (this.pushV || 0) > 3.2;
@@ -435,7 +446,7 @@ class Sim {
         const tl = Math.max(.07, (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 2 * 8.9 * (this.y - this.hopY)))) / 8.9), want = clamp((to - this.z) / (tl * (clear ? .6 : .4)), -6, 6); this.vz += clamp((want - this.vz) * 16, -48, 48) * dt; if (this.vy < 0 && this.y < this.hopY - .1) this.hopZ = 0;
       } else if (!this.kick && !this.exited && this.x < R.L - .5 && !(R.box && this.x > 0 && Math.abs(this.z) < R.w / 2)) {                     // line assist: finish over the rail
         const z = (Math.abs(sn) > .3 ? -this.wantU(i) * nz : 0) + this.zt();
-        if (c.assist > 0 && (!this.loose || Math.abs(z - this.z) < (this.z * this.cz < 0 ? (this.wide ? R.w / 2 : 0) + 3 : R.tech ? 2.3 : 1.35))) this.vz += clamp(42 * (z - this.z) - 11 * this.vz, -15, 15) * c.assist * dt;
+        if (c.assist > 0 && (!this.loose || this.toRail || Math.abs(z - this.z) < (this.z * this.cz < 0 ? (this.wide ? R.w / 2 : 0) + 3 : R.tech ? 2.3 : 1.35))) this.vz += clamp(42 * (z - this.z) - 11 * this.vz, -15, 15) * c.assist * dt;
       }
       if (R.sel && this.hop && this.x > 12.6 && this.vy < 1.8) this.vy -= 20 * dt;        // he brings the board down onto the side rail
       if (this.hop && this.x < R.L - .2) {                                            // a jump on the rail: he stays over it, and can turn or grab before he lands back on
@@ -523,14 +534,15 @@ class Sim {
     if (into > -1) this.brushT = this.t; this.vz = g * Math.max(1.3, this.vz * g); if (Math.abs(this.z) < .75) this.z += g * 1.4 * DT; this.hopZ = 0; return true;
   }
   touching() {
-    if ((this.wall || this.cl) && this.phase === 'air' || this.onS) return;
+    if ((this.wall || this.cl || this.fallOut) && this.phase === 'air' || this.onS) return;
     const p = this.pts, on = this.phase === 'rail' || this.phase === 'ramp', R = this.rail, chk = (v, r) => { const h = this.wide ? kickHit(R, v, r) : railHit(this.cfg, R, v, r); return h && h[0] > .045; };
     if (p[0][0] < -1.5 || p[0][0] > R.L + 1.5) return;
     if (this.kick) {                                    // the board is under him, so it is always the board that meets the kicker, never his legs or body
-      if (on) return; const z = Math.abs(this.z), tp = R.top(clamp(this.x, 0, R.L)), gap = tp - this.y, over = this.x > 0 && this.x < R.L - .1 && z < R.w / 2 + .5;
+      if (on || !this.exited && this.x < 1.3 && Math.abs(this.z) < R.w / 2 + .45) return;        // the foot of the ramp is at the water: in line with it, he rides up, however he got there
+      const z = Math.abs(this.z), tp = R.top(clamp(this.x, 0, R.L)), gap = tp - this.y, over = this.x > 0 && this.x < R.L - .1 && z < R.w / 2 + .5;
       let q = 0; for (const s of [.68, 0, -.68]) { const v = mad(p[0], p[18], s); v[1] += .05; if (chk(v, .02)) q = Math.max(q, (R.top(clamp(v[0], 0, R.L)) || 0) - v[1]); }
       const low = [[6, 8], [7, 9]].some(([a, b]) => chk(lerpV(p[a], p[b], .5), .04)); if (!q && !low) return;
-if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1) && Math.abs(this.fl - Math.round(this.fl / (2 * Math.PI)) * 2 * Math.PI) < .85) { this.slideOn(); this.phase = 'ramp'; this.chiV = 0; this.hit = .3; this.hitT = 0; if (this.exited) { this.exited = false; this.ext = 0; } return; }   // close enough: he rides up onto it
+if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.abs(this.fl - Math.round(this.fl / (2 * Math.PI)) * 2 * Math.PI) < .85) { this.slideOn(); this.phase = 'ramp'; this.chiV = 0; this.hit = .3; this.hitT = 0; if (this.exited) { this.exited = false; this.ext = 0; } return; }   // close enough: he rides up onto it
       if (this.loose && !this.exited) return this.bail('You rode into the side of the kicker. Line up with the ramp, or jump clear of it.'); const g = Math.sign(this.z) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * Math.min(.05, R.w / 2 + .5 - z); return;                            // too tall to ride onto from here: he glances off the side and carries on
     }
     if (R.box) {                                        // plastic is forgiving: he slides on if he is nearly level with it, or glances off its side
