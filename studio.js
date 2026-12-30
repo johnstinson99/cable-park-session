@@ -131,7 +131,7 @@
     function put(d, x, y, off) {
       const q = h.near(x, y, side(d.c)); if (off || q.d >= 62) { if (d.at) { d.at = null; h.setPark(d.rest, true); spot = -1; } note = `Let go here and the ${low(NAMES[d.c])} is not in your park.`; return false; }
       /* over one that is already there: they go side by side, nearer the cable or further out depending on which half of it the finger is on */
-      const c = shape(d.c), on = d.rest.find(o => o.w === q.w && !Lake.twin(d.rest, o) && Lake.beyond(o, { c, s: q.s }) < 1.5); let n = null, next = '';
+      const c = shape(d.c), on = d.rest.find(o => o.w === q.w && !Lake.twin(d.rest, o) && Lake.beyond(o, { c, s: q.s }) < 3.2); let n = null, next = '';
       if (on) { const sd = q.w === 'l' ? -1 : 1, [ax, ay] = h.mp(on.s, 0), [bx, by] = h.mp(on.s, sd * 20), far = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / Math.hypot(bx - ax, by - ay) / Math.hypot(bx - ax, by - ay) * 20, mid = Math.abs(Lake.mapOut({ s: on.s, len: Lake.lenOf(on.c), o: sd }, 19, 4)); n = Lake.beside(d.rest, on, c, far > mid ? 'b' : 'a', q.s); if (n) next = `${NAMES[d.c]} beside the ${low(NAMES[id(on)])}, ${far > mid ? 'further out' : 'nearer the cable'}`; }
       if (!n) n = Lake.squeeze(d.rest, c, q.w, q.s); if (!n) { note = NO; return false; } const f = n.at; note = next || `${NAMES[d.c]}, ${q.w === 'l' ? 'left' : 'right'} of the cable`; if (d.at && d.at.w === f.w && d.at.s === f.s && d.at.d === f.d) return true;
       d.at = f; h.setPark(n.list, true); spot = h.park().findIndex(z => z.c === f.c && z.w === f.w && z.s === f.s); look(); return true;

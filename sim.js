@@ -30,13 +30,13 @@ techrail: { x0: 2.05, z0: .2188, sink: .75, w: 1.38, p: [[0.0, 0.0], [0.45, 0.11
   rooftop: { x0: 0, z0: .75, sink: .15, w: 1.5, p: [[0, 0], [4.5, .8], [8.98, .4]] },
   dancefloor: { x0: 0, z0: .75, sink: .10, w: 1.5, p: [[0, .05], [1.2, .35], [9.98, .35]] },
   dancefloorT: { m: 'dancefloor', tall: 1.2, x0: 0, z0: .75, sink: .10, w: 1.5, p: [[0, .05], [2.4, .70], [11.18, .70]] },        // the same floor at twice the height, on a ramp twice as long so it is no steeper
-  funbox: { x0: 0, z0: 0, sink: .15, w: 3, p: [[0, 0], [4.76, 1.70], [9, 1.70]] },
+  funbox: { x0: .84, z0: 0, sink: .40, w: 2.02, p: [[0, 0], [2.38, .85], [5.24, .85]] },        // drawn to go with the pool gap, so it is to the same scale and stands as deep in the water
   /* from the second folder of models. Width here is a little more than the plastic on the narrow ones, so that near enough counts */
   flatbar: { x0: 0, z0: .3, sink: .12, w: .9, p: [[0, .03], [2.76, 1.18], [12, 1.18]] }, flatlong: { x0: 0, z0: .3, sink: .12, w: .9, p: [[0, .03], [2.76, 1.18], [19, 1.18]] },
   bent: { x0: 0, z0: 0, sink: .12, w: .9, smooth: 1, grey: 1.0, bend: [8.96, 12.36, 1.3], p: [[0, .03], [2.76, 1.18], [18.06, 1.18]] }, longa: { x0: 0, z0: .35, sink: .12, w: .9, p: [[0, .03], [.9, .43], [9.8, 1.43], [20, .98]] },
-  pipe3: { x0: .62, z0: 0, sink: .25, w: 1.3, smooth: 1, p: [[0, 0], [2.05, 1], [8.38, 1]] }, pipes: { x0: .45, z0: 0, sink: .18, w: 1, smooth: 1, p: [[0, 0], [1.69, .684], [5.55, .684]] }, rainbow: { x0: 0, z0: 0, sink: .15, w: 1.5, smooth: 1, p: [[0, 0.0], [1, 0.237], [2, 0.448], [3, 0.633], [4, 0.792], [5, 0.924], [6, 1.031], [7, 1.112], [8, 1.167], [9, 1.195], [10, 1.198], [11, 1.174], [12, 1.125], [13, 1.049], [14, 0.948], [15, 0.82], [16, 0.667]] },
+  pipe3: { x0: .62, z0: 0, sink: .25, w: 1.3, smooth: 1, p: [[0, 0], [2.05, 1], [8.38, 1]] }, pipes: { x0: .45, z0: 0, sink: .18, w: 1, smooth: 1, p: [[0, 0], [1.69, .684], [5.55, .684]] }, rainbow: { x0: 0, z0: 0, sink: .15, w: 1.5, smooth: 1, p: [[0.0, 0.0], [0.75, 0.118], [1.5, 0.224], [2.25, 0.316], [3.0, 0.396], [3.75, 0.462], [4.5, 0.516], [5.25, 0.556], [6.0, 0.583], [6.75, 0.598], [7.5, 0.599], [8.25, 0.587], [9.0, 0.562], [9.75, 0.525], [10.5, 0.474], [11.25, 0.41], [12.0, 0.333]] },
   transfer: { x0: -3.9, z0: 3.25, sink: .12, w: .9, p: [[0, .03], [7.4, 2.38], [12.9, 2.38], [20.3, .88]] }, transferB: { w: 3, p: [[0, .03], [3.7, 1.58], [9, 1.58]] },
-  wall: { x0: 0, z0: .3, sink: .12, w: .9, p: [[0, .03], [4.763, 2.78], [12.5, 2.78]] }, wallB: { w: 3.2, p: [[0, .03], [3.84, 1.63], [6, 1.63]] },
+  wall: { x0: 0, z0: -.3, sink: .12, w: .9, p: [[0, .03], [4.763, 2.78], [12.5, 2.78]] }, wallB: { w: 3.2, p: [[0, .03], [3.84, 1.63], [6, 1.63]] },
   step: { x0: 0, z0: 0, sink: .12, w: .7, p: [[0, .03], [9.9, 1.33], [16.1, .88], [19.1, .88], [26.4, .43]] }, stepB: { w: 1.8, p: [[0, .03], [5.7, .83]] },
   claudia: { x0: .82, z0: .75, sink: .30, w: 2.0, p: [[0, 0], [.98, .14], [1.78, .31], [2.48, .51], [3.18, .81], [10.02, 1.31], [10.92, 1.25], [12.02, 1.05], [13.02, .79], [15.12, .17], [15.80, 0]] },
   poolgap: { x0: .71, z0: 0, sink: .40, w: 5.4, p: [[0, 0], [1.54, .56], [3.10, 1.25], [3.32, 1.25], [3.38, 1.22], [12.17, 1.22], [12.23, 1.25], [12.94, 1.25]] } };        // full of water to the brim; off the far lip you clear the steps and land in the lake
@@ -364,12 +364,14 @@ class Sim {
     /* load and release */
     let popped = 0;
     if (this.phase === 'water' || this.phase === 'rail' || this.phase === 'ramp') {
+      /* he is bent right down in a third of a second. Stay down longer and he winds up more, for another second or so, and goes higher */
+      if (i.load) { this.chg = (this.chg || 0) + dt; this.pow = clamp((this.chg - .30) / 1.0, 0, 1); } else if (this.chg) this.chg = 0;
       if (i.load) this.relT = 9; else if (this.load > 0) this.relT = 0;
       if (i.load) this.load = Math.min(1, this.load + dt / (this.kick ? .17 : .30));
       else if (this.load > 0 && this.kick && !this.exited && !this.free && !this.beside()) { if (this.phase === 'ramp' || (R.short && this.x > this.pushX() - 1.3 && this.x < 0)) { this.ext = 1e-4; this.held = this.load; this.relX = this.x; } else if (this.x > -4 && this.x < 0) this.early = this.load; this.load = 0; }   // on a kicker, letting go starts the push up the ramp
-      else if (this.load > 0) { this.pushT = 1e-4; this.pushV = 1.5 + 3.2 * Math.sqrt(this.load) + (this.free ? Math.max(Math.abs(this.edge) * .7, 3.4 * (this.pw || 0)) : 0); this.load = 0; }
+      else if (this.load > 0) { this.pushT = 1e-4; this.pushV = 1.5 + 3.2 * Math.sqrt(this.load) + 1.6 * (this.pow || 0) + (this.free ? Math.max(Math.abs(this.edge) * .7, 3.4 * (this.pw || 0)) : 0); this.load = 0; }
       if (this.pushT) { this.pushT += dt; if (this.pushT > PUSH || (this.phase === 'rail' && this.x + this.u * Math.cos(this.th) > R.L - .04)) { popped = this.pushV; this.pushT = 0; this.pt = 0; } }
-    } else this.load = this.pushT = 0;
+    } else this.load = this.pushT = this.chg = 0;
 
     if (this.ext) this.ext += dt; this.pt += dt; if (this.landT) this.landT += dt;
     /* turning: each press asks for 90 more, holding keeps it coming */
@@ -407,7 +409,7 @@ class Sim {
       this.chi += (-13 * D - this.chi) * Math.min(1, dt * 6); this.u += (0 - this.u) * Math.min(1, dt * 8); this.tip += (0 - this.tip) * Math.min(1, dt * 8);
       if (popped && R.box === 'poolgap' && !this.free && !this.exited && !this.landT && this.poolJump && this.offClaudia(popped, i)) popped = 0;
       if (popped && R.box === 'poolgap' && !this.free && this.x < -.4 && this.x > -11) R.bar = true;        // jumping at it takes him onto the round rail
-      if (popped && !this.kick && c.assist > 0 && this.x < -.8 && this.x > -11 && !this.free) { const t = Math.max(.16, (.5 - this.x) / Math.max(4, this.vx)), y = R.top(.5) + .24; popped = clamp((y + 4.5 * t * t) / t, popped, 6.4); }
+      if (popped && !this.kick && c.assist > 0 && this.x < -.8 && this.x > -11 && !this.free) { const t = Math.max(.16, (.5 - this.x) / Math.max(4, this.vx)), y = R.top(.5) + .24, need = Math.min(6.4, (y + 4.5 * t * t) / t), T = Math.max(t, (R.L * .5 - this.x) / Math.max(4, this.vx)); popped = Math.max(need, Math.min(popped, (y + 4.5 * T * T) / T, 6.4)); }        // however long he was down, he comes down on it, not past it
       /* the long curved side of the tech rail works like a kicker: ride at it across the water and it throws him up and over */
       if (R.box && R.box.startsWith('techrail') && this.lap && !this.exited && !this.landT && this.x > 1.6 && this.x < R.L - 2.5 && this.z * this.sg > 0 && Math.abs(this.z) < 1.55 && -this.vz * this.sg > 1.1) { const into = -this.vz * this.sg; this.ollie(); this.wall = this.res.wall = true; this.hop = false; this.hopZ = 0; this.pt = 0; this.phase = 'air'; this.vy = clamp(4.3 + .16 * into + .7 * (this.held || this.load), 4.3, 5.6); this.vz = -this.sg * clamp(into * 1.55, 3.4, 6.8); this.hit = .3; this.hitT = 0; this.load = 0; return void (this.x += this.vx * dt, this.y += this.vy * dt, this.z += this.vz * dt, this.pts0 = this.pts, this.pose(i)); }
       /* a rail coming up that he is carving towards: letting go takes him across onto it, however hard the edge. Away from a rail, the same edge throws a raley */
@@ -420,7 +422,7 @@ class Sim {
       const side = popped && !this.free && this.beside(); this.hopZ = 0;
       if (side) { const v = this.hopOn(popped); if (v) { popped = v; this.res.side_ = true; } else this.free = true; }
       const hard = this.pw > .34 && Math.abs(this.edge) > .45 && (this.pushV || 0) > 3.2;
-      if (popped && this.free) { const e = this.edge; this.ollie(); if (hard && this.lap && !this.corner) { this.ral = this.res.ral = e < 0 ? 'h' : 't'; popped = (5.7 + 1.7 * Math.min(1, this.pw)) * (this.hot ? 1.41 : 1); this.res.hot = !!this.hot; this.vz *= .35; } }        // popped while still hanging on a hard edge: the rope throws him into the big air tricks
+      if (popped && this.free) { const e = this.edge; this.ollie(); if (hard && this.lap && !this.corner) { this.ral = this.res.ral = e < 0 ? 'h' : 't'; popped = (5.7 + 1.7 * Math.min(1, this.pw)) * (this.hot ? 1.41 : 1) * (1 + .12 * (this.pow || 0)); this.res.hot = !!this.hot; this.vz *= .35; } }        // popped while still hanging on a hard edge: the rope throws him into the big air tricks
       if (popped) { this.vy = popped; this.phase = 'air'; if (!pastRail || side) { this.res.popX = this.x; this.side0 = this.z; } }
       if (this.kick) { if (!this.exited && this.x >= 0 && this.x < R.L && Math.abs(this.z) < R.w / 2 + (this.x < .4 ? .45 : 0) && (this.x < 1 || R.top(this.x) - this.y < .5)) { this.heel = this.lap && this.edge < -.5 && i.edge < -.4; this.relX = 0; this.phase = 'ramp'; this.chiV = 0; if (this.early && !i.load) { this.ext = 1e-4; this.held = this.early; } this.early = 0; } }
       else if (R.box) { if (!this.exited && this.x >= 0 && this.x < 1.2 && Math.abs(this.z) < R.w / 2 + .3 && this.phase === 'water') { this.landT = 0; this.res.missed = false; this.vy = 0; this.lock(0, R.top(this.x)); } }      // the ramp starts at the water: he can ride straight up it
@@ -435,7 +437,7 @@ class Sim {
       this.phi += -this.phi * Math.min(1, dt * 8); this.chi += (-6 * D - sl * .25 - this.chi) * Math.min(1, dt * 7);
       if (this.x >= R.L) {
         const e = this.ext || 0, xl = R.h > 2 && this.lap && !this.cl, top = xl && e > 0 && this.relX > R.L * .66 && this.held > .3, q = top ? 1 : clamp(1 - Math.max(0, Math.abs(e - .32) - .16) / .5, .4, xl ? .85 : 1);   // how well the push was timed to the lip
-        this.res.idle = !(this.held || this.load); this.res.timing = !e ? 'late' : xl ? top ? 'good' : 'early' : e > .54 ? 'early' : e < .12 ? 'late' : 'good'; this.res.high = top; this.res.cut = this.pw > .4 && !this.res.idle; popped = (1.5 + 3.2 * Math.sqrt(this.held || this.load)) * (e ? q : .5) + 6.5 * (this.pw || 0) * (e ? q : .4); this.pt = e > .2 ? .05 : 0; this.load = 0; this.ext = 0;
+        this.res.idle = !(this.held || this.load); this.res.timing = !e ? 'late' : xl ? top ? 'good' : 'early' : e > .54 ? 'early' : e < .12 ? 'late' : 'good'; this.res.high = top; this.res.cut = this.pw > .4 && !this.res.idle; popped = (1.5 + 3.2 * Math.sqrt(this.held || this.load) + (this.held || this.load ? 2.4 * (this.pow || 0) : 0)) * (e ? q : .5) + 6.5 * (this.pw || 0) * (e ? q : .4); this.pt = e > .2 ? .05 : 0; this.load = 0; this.ext = 0;
         this.phase = 'air'; this.exited = true; this.vy += popped * .52 * (R.boost && !this.res.idle ? R.boost : 1) * Math.cos(sl) + (top ? 3.1 * Math.min(1, this.held) : 0); this.vx -= popped * .2 * Math.sin(sl); this.res.launch = sl; this.res.x0 = this.x; this.t0 = this.t; this.thLock = 0;
       }
     } else if (this.phase === 'air') {
@@ -570,7 +572,7 @@ if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.ab
     let hit = false; for (const [i, r] of [[1, .11], [3, .11], [2, .10], [6, .05], [7, .05], [10, .07], [11, .07]]) hit = hit || chk(p[i], r);
     if (!(this.exited && !this.hop)) for (const [a, b] of [[6, 8], [7, 9]]) for (const q of [.45, .9]) hit = hit || chk(lerpV(p[a], p[b], q), .04);
     if (this.phase === 'water') for (const s of [.68, -.68]) { const q = mad(p[0], p[18], s); q[1] += .05; hit = hit || chk(q, .02); }
-    if (hit && !this.brush()) return this.bail(this.phase === 'water' ? 'You rode hard into the side of the rail.' : 'The board caught the side of the rail.');
+    if (hit && !this.brush()) { if (this.phase === 'water') return this.bail('You rode hard into the side of the rail.'); const g = Math.sign(this.z) || 1; this.vz = g * Math.max(1.6, this.vz * g); this.z += g * 1.6 * DT; this.hopZ = 0; return; }        // in the air the board just skids off it
   }
   /* a kicker wants the board flat or on its toes. On the heel edge there is nothing to stand on: the feet shoot out up the ramp and he sits down backwards */
   slipUp() { this.y = Math.max(this.y, this.rail.top(clamp(this.x, 0, this.rail.L)) || 0); this.bail('You rode onto the kicker on your heel edge and your feet slipped out. Flatten the board, or roll onto your toes, before the ramp.'); this.slip = true; }
@@ -585,7 +587,8 @@ if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.ab
     }
     if (!this.kk && r.on != null) { let b = .15; for (const k in r.grabT) if (r.grabT[k] > b) { b = r.grabT[k]; r.grab = k; } r.grabs = Object.keys(r.grabT).filter(k => r.grabT[k] > .15); }
     if (this.exited) r.off = Math.round((q - this.thLock) / 90) * 90;
-    if (err > (r.flips ? 65 : 45)) { this.phi = .1; this.bail('Landed sideways and caught an edge. Finish the turn before the water.'); return; }
+    const slick = this.slick; this.slick = false; if (slick && err > 45) this.thT = q * D;        // plastic is smooth: there is nothing for an edge to catch on, so he slides and brings the board round. Only the water can catch it
+    else if (err > (r.flips ? 65 : 45)) { this.phi = .1; this.bail('Landed sideways and caught an edge. Finish the turn before the water.'); return; }
     r.landErr = err; if (this.exited) r.landed = true; else if (this.x < this.rail.L) r.missed = true;
     this.phase = 'water'; this.y = 0; this.hit = clamp(-this.vy / 5.5, 0, 1); this.hitT = 0; this.landT = this.exited ? .001 : 0; this.landX = this.x; this.thT = q * D; this.om = 0;
   }
