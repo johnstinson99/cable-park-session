@@ -114,6 +114,28 @@
     };
     return S;
   };
+  /* beginners in the water. update takes the joints of each one, in lake coordinates, and stretches a set of simple parts between them */
+  root.makeSwimmers = ({ THREE, world }) => {
+    const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), a = V(), b = V(), d = V(), m4 = new THREE.Matrix4(), M = {}, mt = (c, r = .8) => M[c + r] || (M[c + r] = new THREE.MeshStandardMaterial({ color: c, roughness: r })), all = new THREE.Group(); all.visible = false; world.add(all);
+    const tube = new THREE.CapsuleGeometry(1, 1, 3, 9), ball = new THREE.SphereGeometry(1, 16, 12), crown = new THREE.SphereGeometry(1, 16, 9, 0, 6.2832, 0, 1.75), deck = new THREE.BoxGeometry(1.38, .035, .42), SKIN = ['#e0ac86', '#8d5a3c', '#efc3a0', '#c98e6b', '#5f3b28', '#e0ac86'], HAT = ['#f3c948', '#2e86ab', '#f3f1ea', '#5aa77b', '#e8609a', '#2b3a4a'], DECKS = ['#2e86ab', '#f3c948', '#5aa77b', '#e2562b', '#f3f1ea', '#e8609a'];
+    const make = i => { const g = new THREE.Group(), s = SKIN[i], R = '#f0141a', B = '#22303c', parts = [], add = (geo, c, r) => { const o = new THREE.Mesh(geo, mt(c, r)); g.add(o); return o; }, limb = (p, q, r, c, x) => parts.push([add(tube, c), p, q, r, x]);
+      limb(5, 3, .075, B); limb(6, 4, .075, B); limb(7, 5, .052, s); limb(8, 6, .052, s); limb(11, 9, .052, R); limb(12, 10, .052, R); limb(13, 11, .038, s); limb(14, 12, .038, s); limb(0, 1, .135, R, .86); limb(9, 10, .075, R); limb(1, 2, .05, s);
+      const o = { g, parts, hands: [13, 14].map(q => [add(ball, s), q]), head: add(ball, s), hat: add(crown, HAT[i], .4), eyes: [-1, 1].map(() => add(ball, '#16191b')), mouth: add(ball, '#4a1212'), board: add(deck, DECKS[i], .4), str: null }; o.str = new THREE.Mesh(new THREE.BoxGeometry(.5, .037, .30), mt('#f3f1ea', .5)); o.board.add(o.str); for (const [h] of o.hands) h.scale.set(.05, .05, .05); all.add(g); return o; };
+    const L = [], S = { all, L };
+    /* list: joints of each. near: only drawn when that is within sight. t: clock, for the mouths */
+    S.update = (list, near, t) => {
+      const on = list.length > 0 && list.some(x => Math.hypot(x[0][0] - near.x, x[0][2] - near.z) < 170); all.visible = on; if (!on) return; while (L.length < list.length) L.push(make(L.length));
+      L.forEach((o, i) => { const x = list[i]; o.g.visible = !!x; if (!x) return;
+        for (const [m, p, q, r, sq] of o.parts) { a.set(...x[p]); b.set(...x[q]); d.copy(b).sub(a); const l = d.length() || 1e-4; m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / l)); m.scale.set(r, (l + 1.6 * r) / 3, r * (sq || 1)); }
+        for (const [m, q] of o.hands) m.position.set(...x[q]);
+        /* the head looks the way the shoulders face */
+        const up = a.set(x[2][0] - x[1][0], x[2][1] - x[1][1], x[2][2] - x[1][2]).normalize().clone(), sh = b.set(x[9][0] - x[10][0], x[9][1] - x[10][1], x[9][2] - x[10][2]), fw = V().crossVectors(sh, up).normalize(), sd = V().crossVectors(fw, up).normalize(), h = o.head.position.set(...x[2]); if (!o.doll && x[2][1] < .9 && fw.y < 0) { fw.y = Math.max(fw.y, -.15); fw.normalize(); up.addScaledVector(fw, -up.dot(fw)).normalize(); sd.crossVectors(fw, up).normalize(); }
+        m4.makeBasis(fw, up, sd); o.head.quaternion.setFromRotationMatrix(m4); o.head.scale.set(.105, .125, .098); o.hat.quaternion.copy(o.head.quaternion); o.hat.position.copy(h).addScaledVector(up, .030).addScaledVector(fw, -.008); o.hat.scale.set(.128, .118, .120);
+        o.eyes.forEach((e, k) => { e.position.copy(h).addScaledVector(fw, .092).addScaledVector(up, .008).addScaledVector(sd, k ? .040 : -.040); e.scale.setScalar(.014); }); o.mouth.position.copy(h).addScaledVector(fw, .088).addScaledVector(up, -.052); o.mouth.quaternion.copy(o.head.quaternion); o.mouth.scale.set(.018, .012 + .016 * Math.abs(Math.sin(t * 2.3 + i)), .026);
+        const n = a.set(x[15][0] - x[16][0], x[15][1] - x[16][1], x[15][2] - x[16][2]).normalize(), c = b.set((x[15][0] + x[16][0]) / 2, (x[15][1] + x[16][1]) / 2, (x[15][2] + x[16][2]) / 2), u = d.set(...x[17]).sub(c); u.addScaledVector(n, -u.dot(n)).normalize(); const w = V().crossVectors(n, u); m4.makeBasis(n, u, w); o.board.quaternion.setFromRotationMatrix(m4); o.board.position.copy(c); });
+    };
+    return S;
+  };
   /* sunlight catching on the water: now and then a run of little stars along the path of the sun, each there for a moment */
   root.makeGlints = ({ THREE, S }) => {
     const N = 46, P = new Float32Array(N * 3).fill(-90), A = new Float32Array(N * 3), g = new THREE.BufferGeometry(), col = new THREE.Color(), U = { px: { value: 600 }, c: { value: col } }, L = Array.from({ length: N }, () => ({ t: 1, T: 1, s: 0 })); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('a', new THREE.BufferAttribute(A, 3));

@@ -25,7 +25,6 @@ const rocker = u => ROCKER * (u / HALF) ** 2;
 /* the wide plastic ones, from your own models: the line you ride, in metres along and above the water. w: how wide the part above the water is.
    x0, z0 and sink put the model where the line is. Every one has its ramp at the near end, so it can only be met the right way round */
 const BOXES = {
-  pipe: { x0: .97, z0: 0, sink: .35, w: 1.3, p: [[0, 0], [1.70, .82], [8.02, .82]] },
 techrail: { x0: 2.05, z0: .2188, sink: .75, w: 1.38, p: [[0.0, 0.0], [0.45, 0.119], [0.825, 0.3125], [1.14, 0.3125], [2.26, 1.025], [20.425, 1.025]] },        // a quarter bigger than the file, all round
   rooftop: { x0: 0, z0: .75, sink: .15, w: 1.5, p: [[0, 0], [4.5, .8], [8.98, .4]] },
   dancefloor: { x0: 0, z0: .75, sink: .10, w: 1.5, p: [[0, .05], [1.2, .35], [9.98, .35]] },
@@ -33,6 +32,7 @@ techrail: { x0: 2.05, z0: .2188, sink: .75, w: 1.38, p: [[0.0, 0.0], [0.45, 0.11
   funbox: { x0: .84, z0: 0, sink: .40, w: 2.02, p: [[0, 0], [2.38, .85], [5.24, .85]] },        // drawn to go with the pool gap, so it is to the same scale and stands as deep in the water
   /* from the second folder of models. Width here is a little more than the plastic on the narrow ones, so that near enough counts */
   flatbar: { x0: 0, z0: .3, sink: .12, w: .9, p: [[0, .03], [2.76, 1.18], [12, 1.18]] }, flatlong: { x0: 0, z0: .3, sink: .12, w: .9, p: [[0, .03], [2.76, 1.18], [19, 1.18]] },
+  r14: { x0: 0, z0: 0, sink: 0, w: .9, p: [[0, .03], [2.2, .75], [13.3, .75], [14, .42]] },        // the handrail: its near end comes down into the water, so he can ride straight up it
   bent: { x0: 0, z0: 0, sink: .12, w: .9, smooth: 1, grey: 1.0, bend: [8.96, 12.36, 1.3], p: [[0, .03], [2.76, 1.18], [18.06, 1.18]] }, longa: { x0: 0, z0: .35, sink: .12, w: .9, p: [[0, .03], [.9, .43], [9.8, 1.43], [20, .98]] },
   pipe3: { x0: .62, z0: 0, sink: .25, w: 1.3, smooth: 1, p: [[0, 0], [2.05, 1], [8.38, 1]] }, pipes: { x0: .45, z0: 0, sink: .18, w: 1, smooth: 1, p: [[0, 0], [1.69, .684], [5.55, .684]] }, rainbow: { x0: 0, z0: 0, sink: .15, w: 1.5, smooth: 1, p: [[0.0, 0.0], [0.75, 0.118], [1.5, 0.224], [2.25, 0.316], [3.0, 0.396], [3.75, 0.462], [4.5, 0.516], [5.25, 0.556], [6.0, 0.583], [6.75, 0.598], [7.5, 0.599], [8.25, 0.587], [9.0, 0.562], [9.75, 0.525], [10.5, 0.474], [11.25, 0.41], [12.0, 0.333]] },
   transfer: { x0: -3.9, z0: 3.25, sink: .12, w: .9, p: [[0, .03], [7.4, 2.38], [12.9, 2.38], [20.3, .88]] }, transferB: { w: 3, p: [[0, .03], [3.7, 1.58], [9, 1.58]] },
@@ -68,7 +68,7 @@ function rail(cfg) {
 /* The kicker curve from "kicker2 shorter wider.scad": small, large and XL, in metres */
 const KICKS = [{ l: 3.5, w: 2.4, h: .76, m: .08 }, { l: 5, w: 2.4, h: 1.3, m: .08 }, { l: 7, w: 4, h: 2.5, m: .2 },
   /* two more from his models. Both stand .15 deep. The wedge is one long gentle slope; the bump is a short steep ramp with a flat ridge behind it, and a board is longer than the ramp, so it throws him at less than its full angle */
-  { l: 4.5, w: 2.4, h: .50, m: .111, m3: 'wedge' }, { l: 2.25, lip: 1.15, w: 1.3, h: .70, m: .609, up: .34, m3: 'bump' },
+  { l: 4.5, w: 2.4, h: .50, m: .111, m3: 'wedge' }, { l: 2.25, lip: 1.15, w: 1.3, h: .70, m: .609, up: .52, kick: 1.2, m3: 'bump' },
   /* the Claudia's own two: the short steep kicker down its side, which throws hard, and the up ramp in the middle */
   { l: 3.2, lip: 2.7, w: 1.3, h: .95, m: .36, up: .50, boost: 1.6 }, { l: 3.3, lip: 3.2, w: 2.3, h: .82, m: .27, up: .42 },
   { l: 1.9, lip: 1.8, w: 1.1, h: .82, m: .55, up: .42 }, { l: .4, lip: .3, w: .4, h: .02, m: .05, up: .05 }];        // and the tech rail's own up ramp
@@ -254,11 +254,11 @@ class Doll {
   drift() { const X = this.x, V = this.v, low = Math.min(X[15][1], X[16][1]); if (!this.o2 || low > .12) return; const P = mul(add(X[15], X[16]), .5), b = this.t * 1.7, t = [P[0] + .02 * Math.sin(b), P[1] + .30, P[2] + .03 * Math.cos(b * .8)]; for (let c = 0; c < 3; c++) { const a = clamp((t[c] - X[17][c]) * 60 - 9 * (V[17][c] - (V[15][c] + V[16][c]) / 2), -30, 30) * DT; V[17][c] += a; V[15][c] -= a * .3; V[16][c] -= a * .3; } }
   /* is this one of the joints between a foot and the board that has let go? */
   loose(q) { if (!this.o1 || q < 21) return false; if (q === 21) return true; const left = q === 22 || q === 23 || q === 26; return this.o2 ? true : left === (this.oS > 0); }
-  solid(p, r) { const s = this.s; if (s.eaten) return null; if (s.cl) { const h = s.claudiaAt(p[0], p[2]); if (h != null && h > 0 && p[1] < h + r && p[1] > h - .6) return [h + r - p[1], [0, 1, 0]]; } const h = s.kick ? kickHit(s.rail, p, r) : railHit(s.cfg, s.rail, p, r); return h || (this.near ? thingHit(this.near, p, r, this.x[0][1]) : null); }
+  solid(p, r) { const s = this.s; if (s.eaten) return null; if (s.cl) { const h = s.claudiaAt(p[0], p[2]); if (h != null && h > 0 && p[1] < h + r && p[1] > h - .6) return [h + r - p[1], [0, 1, 0]]; } const h = s.kick ? kickHit(s.rail, p, r) : railHit(s.cfg, s.rail, p, r); return h || (this.near ? thingHit(this.near, p, r, this.x[0][1]) : null) || (s.feats ? s.feats(p, r) : null); }
   step() {
     const E = this.s.eaten; this.t += DT; if (!E) { if (this.grab) this.hang(); this.shed(); this.drift(); this.flail(); this.writhe(); }
     const X = this.x, V = this.v, dt = DT, old = X.map(v => [...v]), hit = {};
-    if (E) this.under(E.t += dt); const S = !E && this.s.shore ? this.s.shore() : null; this.near = !E && this.s.things ? this.s.things() : null; const h0 = X[0][0], z0 = X[0][2]; let on = 0;
+    if (E) this.under(E.t += dt); const S = !E && this.s.shore ? this.s.shore() : null; this.near = !E && this.s.things ? this.s.things() : null; if (!E && this.s.around) this.s.around(); const h0 = X[0][0], z0 = X[0][2]; let on = 0;
     for (let i = 0; i < X.length; i++) {
       const v = V[i], dep = -X[i][1]; if (!E) v[1] -= G * dt;
       if (!E && dep > -.04) { const f = clamp((dep + .04) / .16, 0, 1), up = this.o2 && i >= 15 ? (dep > .05 ? 30 : 85) : i === 2 ? 30 : i === 1 || i === 9 || i === 10 ? 30 : i >= 15 ? 16 : i === 0 ? 17 : 13.5; v[1] += up * f * dt; const dr = Math.exp(-(i >= 15 ? this.o2 ? 9 : 2.2 : 3.4) * f * dt), dy = Math.exp(-6 * f * dt); v[0] *= dr; v[2] *= dr; v[1] *= dy; }   // vest floats, legs hang
@@ -422,8 +422,8 @@ class Sim {
       if (popped && this.lap && this.loose && !this.free && !this.toRail && this.x > .5 && this.pw > .5 && Math.abs(i.edge || 0) > .74 && this.beside()) this.free = true;        // alongside it on a really hard edge: he goes clean over
       const side = popped && !this.free && this.beside(); this.hopZ = 0;
       if (side) { const v = this.hopOn(popped); if (v) { popped = v; this.res.side_ = true; } else this.free = true; }
-      const hard = this.pw > .34 && Math.abs(this.edge) > .45 && (this.pushV || 0) > 3.2;
-      if (popped && this.free) { const e = this.edge; this.ollie(); if (hard && this.lap && !this.corner) { this.ral = this.res.ral = e < 0 ? 'h' : 't'; popped = (5.7 + 1.7 * Math.min(1, this.pw)) * (this.hot ? 1.41 : 1) * (1 + .12 * (this.pow || 0)); this.res.hot = !!this.hot; this.vz *= .35; } }        // popped while still hanging on a hard edge: the rope throws him into the big air tricks
+      const hard = this.pw > .34 && Math.abs(this.edge) > .45 && (this.pushV || 0) > 3.2 || !!(this.corner && this.sharky && this.edge * this.mir > .25 && (this.pushV || 0) > 2.6 && this.sharky());
+      if (popped && this.free) { const e = this.edge; this.ollie(); if (hard && this.lap && (!this.corner || this.sharky && this.sharky())) { this.ral = this.res.ral = e < 0 ? 'h' : 't'; popped = (5.7 + 1.7 * Math.min(1, this.pw)) * (this.hot ? 1.41 : 1) * (1 + .12 * (this.pow || 0)); this.res.hot = !!this.hot; this.vz *= .35; } }        // popped while still hanging on a hard edge: the rope throws him into the big air tricks
       if (popped) { this.vy = popped; this.phase = 'air'; if (!pastRail || side) { this.res.popX = this.x; this.side0 = this.z; } }
       if (this.kick) { if (!this.exited && this.x >= 0 && this.x < R.L && Math.abs(this.z) < R.w / 2 + (this.x < .4 ? .45 : 0) && (this.x < 1 || R.top(this.x) - this.y < .5)) { this.heel = this.lap && this.edge < -.5 && i.edge < -.4; this.relX = 0; this.phase = 'ramp'; this.chiV = 0; if (this.early && !i.load) { this.ext = 1e-4; this.held = this.early; } this.early = 0; } }
       else if (R.box) { if (!this.exited && this.x >= 0 && this.x < 1.2 && Math.abs(this.z) < R.w / 2 + .3 && this.phase === 'water') { this.landT = 0; this.res.missed = false; this.vy = 0; this.lock(0, R.top(this.x)); } }      // the ramp starts at the water: he can ride straight up it
@@ -439,7 +439,7 @@ class Sim {
       if (this.x >= R.L) {
         const e = this.ext || 0, xl = R.h > 2 && this.lap && !this.cl, top = xl && e > 0 && this.relX > R.L * .66 && this.held > .3, q = top ? 1 : clamp(1 - Math.max(0, Math.abs(e - .32) - .16) / .5, .4, xl ? .85 : 1);   // how well the push was timed to the lip
         this.res.idle = !(this.held || this.load); this.res.timing = !e ? 'late' : xl ? top ? 'good' : 'early' : e > .54 ? 'early' : e < .12 ? 'late' : 'good'; this.res.high = top; this.res.cut = this.pw > .4 && !this.res.idle; popped = (1.5 + 3.2 * Math.sqrt(this.held || this.load) + (this.held || this.load ? 2.4 * (this.pow || 0) : 0)) * (e ? q : .5) + 6.5 * (this.pw || 0) * (e ? q : .4); this.pt = e > .2 ? .05 : 0; this.load = 0; this.ext = 0;
-        this.phase = 'air'; this.exited = true; this.vy += popped * .52 * (R.boost && !this.res.idle ? R.boost : 1) * Math.cos(sl) + (top ? 3.1 * Math.min(1, this.held) : 0); this.vx -= popped * .2 * Math.sin(sl); this.res.launch = sl; this.res.x0 = this.x; this.t0 = this.t; this.thLock = 0;
+        this.phase = 'air'; this.exited = true; this.vy += popped * .52 * (R.boost && !this.res.idle ? R.boost : 1) * Math.cos(sl) + (R.kick || 0) + (top ? 3.1 * Math.min(1, this.held) : 0); this.vx -= popped * .2 * Math.sin(sl); this.res.launch = sl; this.res.x0 = this.x; this.t0 = this.t; this.thLock = 0;
       }
     } else if (this.phase === 'air') {
       if (this.kk) {
@@ -487,7 +487,7 @@ class Sim {
       const xc = clamp(this.x + this.u * cs, 0, R.L), sl = R.slope(xc), N = Math.max(0, M * G * Math.cos(sl) - Ty);
       this.vx += (Tx - c.mu * N * Math.sign(this.vx)) / M * dt - G * Math.sin(sl) * .6 * dt;
       const uT = this.wantU(i); this.u += clamp((uT - this.u) * 9, -1.6, 1.6) * dt;
-      const pool = R.box === 'poolgap' && !R.sel && this.x > 3.3 && this.x < 12.2; if (pool && popped && this.x > 4.5 && Math.abs(i.edge) > .3) { R.sel = Math.sign(i.edge) * (this.mir || 1); popped = 3.6; }        // steering as he jumps from the pool takes him to the rail on that side
+      const pool = R.box === 'poolgap' && !R.sel && this.x > 3.3 && this.x < 12.2; const way = pool && popped && this.x > 4.5 ? Math.abs(i.edge) > .3 ? Math.sign(i.edge) * (this.mir || 1) : this.poolWay ? this.poolWay() : 0 : 0; if (way) { R.sel = way; popped = 3.6; }        // steering as he jumps from the pool takes him to the rail on that side
       this.z += ((across > .25 ? -this.u * nz : 0) + this.zt() + (pool ? i.edge * 1.5 : 0) - this.z) * Math.min(1, dt * (R.box && !R.bend ? 2.6 : 16));
       const pr = across < .25 ? smooth(.12, .4, Math.abs(this.u)) * Math.sign(this.u) : smooth(.25, .48, Math.abs(this.u)) * Math.sign(this.u) * .6;
       this.tip += (-pr * 12 * D - this.tip) * Math.min(1, dt * 10);
@@ -559,11 +559,11 @@ class Sim {
       let q = 0; for (const s of [.68, 0, -.68]) { const v = mad(p[0], p[18], s); v[1] += .05; if (chk(v, .02)) q = Math.max(q, (R.top(clamp(v[0], 0, R.L)) || 0) - v[1]); }
       const low = [[6, 8], [7, 9]].some(([a, b]) => chk(lerpV(p[a], p[b], .5), .04)); if (!q && !low) return;
 if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.abs(this.fl - Math.round(this.fl / (2 * Math.PI)) * 2 * Math.PI) < .85) { this.slideOn(); this.phase = 'ramp'; this.chiV = 0; this.hit = .3; this.hitT = 0; if (this.exited) { this.exited = false; this.ext = 0; } return; }   // close enough: he rides up onto it
-      if (this.loose && !this.exited) return this.bail('You rode into the side of the kicker. Line up with the ramp, or jump clear of it.'); const g = Math.sign(this.z) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * Math.min(.05, R.w / 2 + .5 - z); return;                            // too tall to ride onto from here: he glances off the side and carries on
+      if (this.loose && !this.exited && this.glance && this.glance()) return; if (this.loose && !this.exited) return this.bail('You rode into the side of the kicker. Line up with the ramp, or jump clear of it.'); const g = Math.sign(this.z) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * Math.min(.05, R.w / 2 + .5 - z); return;                            // too tall to ride onto from here: he glances off the side and carries on
     }
     if (R.box) { R.mir = this.mir || 1;                                       // plastic is forgiving: he slides on if he is nearly level with it, or glances off its side
       if (on || !this.exited && this.x < 1.2 && Math.abs(this.z) < R.w / 2 + .3) return; const z = Math.abs(this.off()), over = this.x > 0 && this.x < R.L - .1 && z < R.w / 2 + (R.tech ? .35 : .1), gap = (R.top(clamp(this.x, 0, R.L)) || 0) - this.y; let hit = false; for (const s of [.68, 0, -.68]) { const v = mad(p[0], p[18], s); v[1] += .05; hit = hit || chk(v, .02); } if (!hit && ![[6, 8], [7, 9]].some(([a, b]) => chk(lerpV(p[a], p[b], .5), .04))) return;
-      if (over && gap < (R.tech ? .65 : .40) && this.vy <= 1.5) return this.lock(0, R.top(this.x)); if (this.loose && !this.exited) return this.bail('You rode into the side of it. Line up with the ramp, or let go of Space to jump on.'); const g = Math.sign(this.off()) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * 1.6 * DT; return;
+      if (over && gap < (R.tech ? .65 : .40) && this.vy <= 1.5) return this.lock(0, R.top(this.x)); if (this.loose && !this.exited && this.glance && this.glance()) return; if (this.loose && !this.exited) return this.bail('You rode into the side of it. Line up with the ramp, or let go of Space to jump on.'); const g = Math.sign(this.off()) || 1; this.hopZ = 0; this.vz = g * Math.max(2.2, this.vz * g); if (z < R.w / 2 + .5) this.z += g * 1.6 * DT; return;
     }
     if (on && this.g > .1) return;                       // reaching down for a grab is never what knocks him off
     if (on) {
@@ -791,5 +791,5 @@ class Pilot {
   }
   turn(i, want) { const e = want - this.s.thT / D; if (e > 5) i.rotL = true; else if (e < -5) i.rotR = true; }
 }
-root.Wake = { mad, thingHit, LINKS, RR, GRABS, BOXES, lockU, KICKS, ramp, Sim, Pilot, TRICKS, DEFAULTS, POINTS, nameTrick, rail, DT, D, HALF, ROCKER, CABLE_H, BODY };
+root.Wake = { Doll, mad, thingHit, LINKS, RR, GRABS, BOXES, lockU, KICKS, ramp, Sim, Pilot, TRICKS, DEFAULTS, POINTS, nameTrick, rail, DT, D, HALF, ROCKER, CABLE_H, BODY };
 })(typeof window === 'undefined' ? globalThis : window);

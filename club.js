@@ -144,5 +144,6 @@ root.makeShark = ({ THREE, world, mesh, mat, x, y, z, h, up }) => {
   for (const s of [1, -1]) { fin([[.24, 0], [0, -.42, -.42, -.74], [-.24, -.3, -.18, 0]], .52, -.10, s * .22, s * -.85, 0, 0); fin([[.12, 0], [0, -.16, -.18, -.26], [-.12, -.1, -.10, 0]], -.72, -.17, s * .06, s * -.5, 0, 0); const e = mesh(new THREE.SphereGeometry(.032, 10, 8), mat('#0d1012', .2), G, false); e.position.set(1.36, .10, s * .165); for (let i = 0; i < 4; i++) { const q = mesh(new THREE.BoxGeometry(.012, .20, .012), mat('#3f6a92', .8), G, false); q.position.set(.92 - i * .065, .02, s * (.245 + i * .006)); q.rotation.z = .2; } }
   { const m = mid(1); fin([[.16, .02], [-.10, .34, -.44, .66], [-.24, .20, -.20, 0], [-.20, -.18, -.34, -.40], [-.02, -.20, .16, -.02]], m.x + .04, m.y, m.z, 0, .42, 0); } { const t = new THREE.TorusGeometry(.15, .018, 6, 16, Math.PI * .95), o = mesh(t, mat('#7c2f33', .7), G, false); o.rotation.set(Math.PI / 2 + .25, 0, -Math.PI / 2 + .05); o.position.set(1.26, -.09, 0); }
   const rope = mat('#d9d6cc', .9); for (const [px, py] of [[.86, .24], [-.42, .24]]) { const l = up - py, o = mesh(new THREE.CylinderGeometry(.012, .012, l, 5), rope, G, false); o.position.set(px, py + l / 2, 0); }
+  return G;
 };
 })(window);

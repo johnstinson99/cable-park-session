@@ -1,7 +1,7 @@
 /* The cable lake and the scored lap. No drawing here.
    Shapes were traced by eye from an aerial view (north up): 1 traced unit = 0.744 m. x = east, z = south, in metres from the island. */
 (function (root) {
-const { thingHit, LINKS, RR, mad, Sim, Pilot, TRICKS, DT, D, CABLE_H, KICKS, ramp, rail, nameTrick, lockU, BOXES } = root.Wake, U = .744, OX = 322, OY = 410, ROPE = 15, DECK = .42;
+const { Doll, thingHit, LINKS, RR, mad, Sim, Pilot, TRICKS, DT, D, CABLE_H, KICKS, ramp, rail, nameTrick, lockU, BOXES } = root.Wake, U = .744, OX = 322, OY = 410, ROPE = 15, DECK = .42;
 const m = ([x, y]) => [(x - OX) * U, (y - OY) * U], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const LAKE = [[46, 292], [46, 268], [60, 248], [85, 238], [125, 247], [160, 262], [200, 275], [245, 285], [290, 297], [330, 310], [375, 325], [420, 340], [465, 350], [505, 358], [538, 372], [563, 388], [588, 402], [606, 396], [632, 388], [656, 394], [674, 420], [676, 456], [660, 492], [628, 514], [596, 524], [568, 522], [545, 512], [510, 518], [485, 528], [462, 545], [440, 560], [425, 572], [405, 570], [385, 555], [355, 535], [330, 515], [300, 500], [265, 480], [235, 462], [205, 445], [175, 425], [150, 405], [125, 388], [105, 370], [88, 345], [76, 325], [60, 310]].map(m);
 const NORTH = [[25, 150], [50, 126], [130, 121], [220, 136], [300, 150], [380, 168], [450, 194], [520, 234], [590, 272], [640, 300], [636, 334], [585, 330], [520, 318], [450, 300], [380, 284], [330, 268], [270, 246], [220, 226], [170, 206], [120, 194], [60, 196]].map(m);
@@ -67,7 +67,7 @@ const edgeAt = (s, sd) => { const k = sd * (Math.round(s) + 1); if (!EDGE.has(k)
    A park is a list of features, each with what it is, which side of the wire (l or r, as you ride) and where its middle is, in metres round from the dock. They can be staggered any way you like.
    Every feature is laid along the wire with its ramp towards the riders, so it always faces the way they come */
 const WHAT = { flatbar: { b: 'flatbar' }, flatlong: { b: 'flatlong' }, bent: { b: 'bent', flip: 1 }, longa: { b: 'longa' }, pipe3: { b: 'pipe3' }, pipes1: { b: 'pipes' }, pipes2: { b: 'pipes' }, rainbow: { b: 'rainbow' }, step: { b: 'step', hw: 2, parts: [['stepB', 1.6, -1.1], ['stepB', 1.6, 1.1]] }, transfer: { b: 'transfer', flip: 1, hw: 1.75, off: 1.5, parts: [['transferB', 3.9, -1.75]] }, wall: { b: 'wall', flip: 1, hw: 1.9, off: 1.6, parts: [['wallB', 3.5, -1.9]] },
-  r14: { n: 14 }, k1: { k: 1 }, k2: { k: 2 }, k3: { k: 3 }, wedge: { k: 4 }, bump: { k: 5 }, bump2: { k: 5 }, pipe: { b: 'pipe' }, techrail: { b: 'techrail' }, rooftop: { b: 'rooftop' }, dancefloor: { b: 'dancefloor' }, dancefloorT: { b: 'dancefloorT' }, funbox: { b: 'funbox' }, claudia: { b: 'claudia' }, claudiaF: { b: 'claudiaF' }, poolgap: { b: 'poolgap' } }, GAP = 22, MOST = 30;
+  r14: { b: 'r14' }, k1: { k: 1 }, k2: { k: 2 }, k3: { k: 3 }, wedge: { k: 4 }, bump: { k: 5 }, bump2: { k: 5 }, techrail: { b: 'techrail' }, rooftop: { b: 'rooftop' }, dancefloor: { b: 'dancefloor' }, dancefloorT: { b: 'dancefloorT' }, funbox: { b: 'funbox' }, claudia: { b: 'claudia' }, claudiaF: { b: 'claudiaF' }, poolgap: { b: 'poolgap' } }, GAP = 22, MOST = 30;
 const lenOf = c => { const f = WHAT[c]; return !f ? 0 : f.k ? KICKS[f.k - 1].l : f.b ? BOXES[f.b].L : f.n; };
 /* the stretches between the towers where a feature can stand: room to edge out before it, and to land and set up for the corner after it */
 const ROOM = [{ l: 43, r: 43, hi: 14 }, null, null, { l: 16, r: 25, hi: 16 }, { l: 14, r: 31, hi: 12 }, { l: 17, hi: 9 }], LEGS = CORNERS.map((c, i) => { const s = i ? CORNERS[i - 1].se : 0, q = ROOM[i]; return { i, s, e: c.sa, l: q && q.l ? s + q.l : 1e9, r: q && q.r ? s + q.r : 1e9, hi: q ? c.sa - q.hi : -1 }; });
@@ -78,7 +78,7 @@ function slot(list, c, w, s, give = 0) {
 /* two features can stand side by side on the same side of the wire, level or staggered. A short one can start, and even finish, just before the other begins, up to 3 m apart: d says which of them this is, a nearer the wire, b further out */
 const NIGH = 3.6, front = q => q.s - lenOf(q.c) / 2, tail = q => front(q) + lenOf(q.c) + (q.c === 'poolgap' ? 5.3 : 0), beyond = (p, q) => Math.max(front(p) - tail(q), front(q) - tail(p)), twin = (l, q) => q.d ? l.find(o => o !== q && o.w === q.w && o.d && o.d !== q.d && beyond(o, q) < NIGH) : undefined, halfW = (c, out) => { const f = WHAT[c], w = REACHES[c]; return w ? w[out ? 1 : 0] : f.hw ? f.hw : f.k ? KICKS[f.k - 1].w / 2 : f.b ? BOXES[f.b].w / 2 : .25; };
 /* how far the plastic reaches from its middle at the water, towards the wire and away from it, for the ones that are lopsided or narrower than the width he can land on */
-const REACHES = { flatbar: [.3, .3], flatlong: [.3, .3], longa: [.35, .35], pipes1: [.45, .45], pipes2: [.45, .45], bent: [.3, 1.6], techrail: [1.2, .25], claudia: [1.65, .8], claudiaF: [2.4, 2.4] };
+const REACHES = { r14: [.25, .25], flatbar: [.3, .3], flatlong: [.3, .3], longa: [.35, .35], pipes1: [.45, .45], pipes2: [.45, .45], bent: [.3, 1.6], techrail: [1.2, .25], claudia: [1.65, .8], claudiaF: [2.4, 2.4] };
 /* how far out each of the two stands: just touching, and both on the water. null if the lake is too narrow there */
 const pairAt = (a, b) => { const A = halfW(a.c), B = halfW(b.c, 1), gap = halfW(a.c, 1) + halfW(b.c) + .02, S = Math.min(front(a), front(b)), L = Math.max(tail(a), tail(b)) - S, sd = a.w === 'l' ? -1 : 1; let e = 99; for (let q = 0; q <= L + 2; q += 2) e = Math.min(e, edgeAt(S + q, sd)); const out = Math.min(SIDE + gap / 2, e - B - .6), inn = out - gap; return inn - A < 2.6 ? null : [inn, out]; };
 const span = q => q.len ?? lenOf(q.c), units = l => l.filter(q => !(q.d === 'b' && twin(l, q))).map(q => { const t = twin(l, q); if (!t) return q; const a = Math.min(front(q), front(t)), b = Math.max(tail(q), tail(t)), s = (a + b) / 2; return { w: q.w, len: b - a, s, was: s, it: [q, t] }; }), apart = l => l.flatMap(u => u.it ? u.it.map(t => ({ ...t, s: t.s + u.s - u.was })) : [u]);
@@ -98,7 +98,7 @@ function squeeze(list, c, w, s, len = lenOf(c)) {
 }
 /* anything can arrive from storage or from a friend, so only known features and sensible numbers get through. Parks saved as nine pairs are turned into the new kind */
 const PAIRS = [[462, 372], [376, 349], [291, 326], [227, 308], [160, 362], [236, 411], [306, 455], [350, 483], [481, 507]], HOME = PAIRS.map(nearest);
-const cleanPark = p => { if (!Array.isArray(p)) return null; const one = c => /^r1[026]$/.test(c) ? 'r14' : c === 'claudiaL' ? 'claudia' : c, l = []; if (p.length === 9 && p.every(q => q && typeof q === 'object' && 'l' in q)) p = p.flatMap((q, i) => [{ c: q.l, w: 'l', s: HOME[i] + (+q.d || 0) }, { c: q.r, w: 'r', s: HOME[i] + (+q.d || 0) }]);
+const cleanPark = p => { if (!Array.isArray(p)) return null; const one = c => /^r1[026]$/.test(c) ? 'r14' : c === 'claudiaL' ? 'claudia' : c === 'pipe' ? 'pipe3' : c, l = []; if (p.length === 9 && p.every(q => q && typeof q === 'object' && 'l' in q)) p = p.flatMap((q, i) => [{ c: q.l, w: 'l', s: HOME[i] + (+q.d || 0) }, { c: q.r, w: 'r', s: HOME[i] + (+q.d || 0) }]);
   for (const q of p.slice(0, 60)) { if (!q || typeof q !== 'object') continue; const c = one(String(q.c)), w = q.w === 'l' ? 'l' : 'r', at = Math.round(q.s * 100) / 100; if (!Object.hasOwn(WHAT, c) || !isFinite(at) || l.length >= MOST || l.some(o => c === 'claudiaF' ? o.c === 'claudia' : c === 'claudia' && o.c === 'claudiaF')) continue;        // the two halves, or the whole Claudia, never both
     const two = q.d === 'a' || q.d === 'b' ? { c, w, s: at, d: q.d } : null, t = two && l.find(o => o.w === w && o.d && o.d !== two.d && beyond(o, two) < NIGH && !twin(l, o));
     if (t) { if (l.every(o => o === t || o.w !== w || Math.abs(o.s - two.s) >= (lenOf(c) + lenOf(o.c)) / 2 + GAP - 2) && pairAt(two.d === 'a' ? two : t, two.d === 'a' ? t : two)) { l.push(two); continue; } }
@@ -106,7 +106,9 @@ const cleanPark = p => { if (!Array.isArray(p)) return null; const one = c => /^
 /* the far towers were moved, which changed the distance round. Past them, everything keeps its place on the water. Layouts saved before that are brought up to date once */
 const MOVED = Math.round(TOTAL - 830.17); try { if (localStorage.getItem('wake-cable') !== '2') { const up = l => Array.isArray(l) ? l.map(q => q && +q.s > 370 ? { ...q, s: +q.s + MOVED } : q) : l, a = JSON.parse(localStorage.getItem('wake-park')), b = JSON.parse(localStorage.getItem('wake-layouts')); if (a) localStorage.setItem('wake-park', JSON.stringify(up(a))); if (Array.isArray(b)) localStorage.setItem('wake-layouts', JSON.stringify(b.map(q => q && q.p ? { ...q, p: up(q.p) } : q))); localStorage.setItem('wake-cable', '2'); } } catch (x) {}
 /* the course as it is laid out at the real park, with more at the far end of the two long straights */
-const ORIGINAL = cleanPark([['k1', 'l', 46], ['claudiaF', 'r', 66], ['rooftop', 'l', 92], ['r14', 'r', 117], ['techrail', 'l', 146], ['k1', 'r', 160], ['k2', 'l', 184], ['pipe', 'r', 196], ['r14', 'l', 214], ['k2', 'r', 226], ['dancefloor', 'l', 250], ['r14', 'r', 258],
+/* the layout everybody starts from. If this browser has one saved under the park's own name, that is the one */
+const TITLE = 'Plastic Playground Jan 2027', SAVED = (() => { try { const l = JSON.parse(localStorage.getItem('wake-layouts')).filter(q => /^plastic playground/i.test(q.n) && cleanPark(q.p)); return l.find(q => /^plastic playground j/i.test(q.n)) || l[0] || null; } catch (x) { return null; } })();
+const ORIGINAL = SAVED ? cleanPark(SAVED.p) : cleanPark([['k1', 'l', 46], ['claudiaF', 'r', 66], ['rooftop', 'l', 92], ['r14', 'r', 117], ['techrail', 'l', 146], ['k1', 'r', 160], ['k2', 'l', 184], ['pipe3', 'r', 196], ['r14', 'l', 214], ['k2', 'r', 226], ['dancefloor', 'l', 250], ['r14', 'r', 258],
   ['k3', 'r', 452], ['r14', 'l', 462], ['dancefloor', 'r', 494], ['k2', 'l', 502], ['r14', 'l', 548], ['poolgap', 'r', 560], ['k2', 'r', 690], ['k3', 'l', 690], ['r14', 'l', 782]].map(([c, w, s]) => ({ c, w, s: s > 400 ? s + 12 + MOVED : s })));
 /* soon after a tower there is little time to cut out, so whatever stands there is nearer the running wire: 7 m out at first, and the full 8.7 once there is room */
 const nearIn = s0 => { let g = 0; for (const c of CORNERS) if (c.se <= s0) g = c.se; const L0 = g || 0, d = s0 - L0; return SIDE - 1.7 * (1 - sm(46, 62, d)); };
@@ -117,6 +119,16 @@ function setPark(p) {
   for (const f of STATIONS.slice()) for (const [b, dx, dz] of f.parts || []) STATIONS.push({ b, c: f.c, id: STATIONS.length, lane: f.lane, len: BOXES[b].L, s0: f.s0 + dx, s: f.s0 + dx + BOXES[b].L / 2, o: f.o + Math.sign(f.o) * dz, pr: f.pr, part: f.id }); return p; }
 setPark(ORIGINAL);
 
+/* what lives in the park, set on the park page: p piranhas and s sharks in the pool gap, g whether they breed every lap, b beginners in the water at corner one */
+const LIFE0 = SAVED && Array.isArray(SAVED.l) ? { p: SAVED.l[0], s: SAVED.l[1], g: SAVED.l[2], b: SAVED.l[3] } : { p: 2, s: 0, g: 1, b: 1 }, LIFE = { ...LIFE0 }, cleanLife = q => { const o = { ...LIFE0 }, top = { p: 64, s: 6, g: 1, b: 6 }; if (Array.isArray(q)) q = { p: q[0], s: q[1], g: q[2], b: q[3] }; if (q && typeof q === 'object') for (const k in top) if (Number.isInteger(q[k]) && q[k] >= 0 && q[k] <= top[k]) o[k] = q[k]; return o; }, setLife = q => Object.assign(LIFE, cleanLife(q));
+/* where they fell: metres past corner one's pulley along the way in, and to the right of it. SWIM: how fast they make for the umbrella */
+const FELL = [[-6.6, .2], [3.2, -11.8], [-27, 8.5], [14, -8], [-17, -1.4], [6.5, -2.6]], SWIM = .30;
+/* somebody out of his depth: chin up, arms going, legs trailing, his board adrift behind him. flat: laid out along the water, for a crash */
+function novBody(q, t, flat) {
+  const c = Math.cos(q.h), s = Math.sin(q.h), T = t * 3.4 + q.i * 1.9, e = flat ? .10 : .47, C = Math.sqrt(1 - e * e), sp = [c * C, e, s * C], f = [c * e, -C, s * e], L = [s, 0, -c], y = (flat ? .06 : -.13) + .03 * Math.sin(T * .7), at = (a, d, b) => [q.x + sp[0] * a + f[0] * d + L[0] * b, y + sp[1] * a + f[1] * d, q.z + sp[2] * a + f[2] * d + L[2] * b], arm = b => { const p = T + (b > 0 ? 0 : Math.PI); return flat ? [at(.42, .02, b * .47), at(.44, .03, b * .73)] : [at(.52 + .12 * Math.cos(p), .10 + .14 * Math.sin(p), b * .36), at(.72 + .26 * Math.cos(p), .10 + .30 * Math.sin(p), b * .30)]; }, k = flat ? 0 : .13 * Math.sin(T * 1.6), l = arm(1), r = arm(-1);
+  const P = [q.x - c * 1.75 + s * .75, .03 + .02 * Math.sin(T * .5), q.z - s * 1.75 - c * .75], n = [Math.cos(q.h + .7), 0, Math.sin(q.h + .7)], x = [at(0, 0, 0), at(.47, 0, 0), at(.66, -.06, 0), at(0, 0, .10), at(0, 0, -.10), at(-.38, .10 + k, .14), at(-.38, .10 - k, -.14), at(-.78, k * 1.6, .16), at(-.78, -k * 1.6, -.16), at(.42, 0, .19), at(.42, 0, -.19), l[0], r[0], l[1], r[1], mad(P, n, .62), mad(P, n, -.62), [P[0], P[1] + .3, P[2]]];
+  return { x, P, n, f };
+}
 /* everything solid that a rider could meet, in lake coordinates. Things that stand on the ground have floor set: there is no getting underneath */
 const SOLID = [], box = (x, z, ax, az, a, b, y0, y1, name, floor) => { SOLID.push({ x, z, ax, az, b: [a, b], y0, y1, name, floor, R: Math.hypot(a, b) }); }, run = (p, q, w, y0, y1, name) => { const dx = q[0] - p[0], dz = q[1] - p[1], n = Math.hypot(dx, dz); box((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, dx / n, dz / n, n / 2 + w * .3, w, y0, y1, name); }, ball = (x, y, z, r, h, name) => { SOLID.push({ x, y, z, r: [r, h], name, R: r }); };
 { const L = [[588, 418], [578, 476], [549, 515]].map(m); run(L[0], L[1], 1.0, -.1, .34, 'the white walkway'); run(L[1], L[2], 1.0, -.1, .34, 'the white walkway'); run(WAY[0], WAY[1], 1.0, -.1, .34, 'the white walkway'); run(m([589, 404]), L[0], 1.2, .15, .45, 'the pontoon'); run(m([603, 391]), m([622, 396]), 1.3, .92, 1.04, 'the boardwalk'); run(m([622, 396]), m([676, 432]), 1.3, .92, 1.04, 'the boardwalk');
@@ -131,7 +143,7 @@ const held = r => !r.grab ? 0 : (r.grabs && r.grabs.length > 1 ? r.grabs : [r.gr
 //        // the longer he holds it, the more it is worth
 function points(r, name, seen) {
   let p = 0; if (r.kick) { const n = Math.abs(r.spin || 0) / 180; p = 100 + (r.to === 'the down ramp' ? 120 : r.to === 'the far side' ? 220 : r.to === 'the tech rail' || r.to === 'the pool' ? 180 : r.to === 'the side bank' || r.to === 'the bank' ? 80 : 0) + 70 * Math.max(0, r.peak - .8) + held(r) + n * 120 + (n > 1 ? 80 : 0) + (r.flips || 0) * 320 + (r.flips > 1 ? 250 : 0) + (r.grab && r.tweak > .15 ? 60 + 120 * Math.min(1, r.tweak) : 0) + (r.timing === 'good' ? 50 : 0); }
-  else { const a = Math.abs(r.on), z = Math.abs(lockU(r)) > .34, board = (r.side === 'fs') === (r.on < 0), o = Math.abs(r.off || 0); p = a === 0 ? (z ? 180 : 100) : a === 90 ? (z ? (board ? 330 : 350) : board ? 220 : 270) : a === 180 ? 200 : 450; const ex = a % 180 === 0 ? o : Math.max(0, o - 90); p += ex / 90 * 90 + (r.blind ? 80 : 0); p += held(r) + (r.poke > .25 ? 40 + 60 * Math.min(1.5, r.poke) : 0); p *= .5 + .5 * clamp(r.dist / (r.full * .55), 0, 1); p *= 1 - clamp((r.maxErr - 12) / 120, 0, .3); }
+  else { const a = Math.abs(r.on), z = Math.abs(lockU(r)) > .34, board = (r.side === 'fs') === (r.on < 0), o = Math.abs(r.off || 0); p = a === 0 ? (z ? 180 : 100) : a === 90 ? (z ? (board ? 330 : 350) : board ? 220 : 270) : a === 180 ? 320 : 480; const ex = a % 180 === 0 ? o : Math.max(0, o - 90); p += ex / 90 * 100 + (r.blind ? 80 : 0) + Math.min(240, 40 * (r.slid || 0)); if (r.toEnd) p += 120; p += held(r) + (r.poke > .25 ? 40 + 60 * Math.min(1.5, r.poke) : 0); p *= .5 + .5 * clamp(r.dist / (r.full * .55), 0, 1); p *= 1 - clamp((r.maxErr - 12) / 120, 0, .3); }
   const again = seen[name] || 0; seen[name] = again + 1; return { pts: Math.round(p / Math.pow(2, again) / 10) * 10, again };
 }
 const RAIL_FS = ['fifty', 'fboard', 'flip', 'nosep', 'fblunt', 'tailp', 'fbpretz'], RAIL_BS = ['bboard', 'blip', 'bnose', 'btail', 'bbfakie', 'bnblunt', 'blip270'], KICK = ['air', 'indy', 'k_fs180', 'tailg', 'stale', 'k_bs180', 'method', 'k_fs360', 'tantrum', 'k_bs360', 'ffront'];
@@ -148,10 +160,13 @@ const poolTop = (x, a) => x < 0 || x > 12.94 || a > 2 ? null : pick(BOXES.poolga
 
 /* any feature from above: how high it is x metres along, how wide, and what to call it when he has flown over it */
 const RK = {}, topF = (f, x) => f.k ? (RK[f.k] || (RK[f.k] = ramp({ kick: f.k }))).top(x) || 0 : f.b ? pick(BOXES[f.b].p, x) : .8, wideF = f => (f.k ? KICKS[f.k - 1].w : (BOXES[f.b] || { w: .4 }).w || 1) / 2;
-const OVER = { flatbar: 'flat bar', flatlong: 'long flat bar', bent: 'kinked rail', longa: 'long A-frame', pipe3: 'round pipe', pipes1: 'small pipe', pipes2: 'small pipe', rainbow: 'rainbow', step: 'C&B Stepdown', transfer: 'A-frame transfer', wall: 'Trump wall', r14: 'handrail', k1: 'small kicker', k2: 'large kicker', k3: 'XL kicker', wedge: 'wedge', bump: 'bump', bump2: 'bump', pipe: 'pipe', techrail: 'tech rail', rooftop: 'rooftop', dancefloor: 'dance floor', dancefloorT: 'tall dancefloor', funbox: 'funbox', claudia: 'Claudia', claudiaF: 'Claudia', poolgap: 'pool gap' };
+const OVER = { flatbar: 'flat bar', flatlong: 'long flat bar', bent: 'kinked rail', longa: 'long A-frame', pipe3: 'round pipe', pipes1: 'small pipe', pipes2: 'small pipe', rainbow: 'rainbow', step: 'C&B Stepdown', transfer: 'A-frame transfer', wall: 'Trump wall', r14: 'handrail', k1: 'small kicker', k2: 'large kicker', k3: 'XL kicker', wedge: 'wedge', bump: 'bump', bump2: 'bump', techrail: 'tech rail', rooftop: 'grom rooftop', dancefloor: 'dance floor', dancefloorT: 'tall dancefloor', funbox: 'funbox', claudia: 'Claudia', claudiaF: 'Claudia', poolgap: 'pool gap' };
 
 const TO = { transferB: 'box', wallB: 'box', stepB: 'wedge', transfer: 'A-frame', transferL: 'A-frame', wall: 'wall', wallL: 'wall', step: 'rail' };
-const NARROW = { flatbar: .3, flatlong: .3, bent: .3, longa: .35, transfer: .25, wall: .3, step: .2, pipes: .45 };
+/* the shark that hangs from the arm of tower five: its middle, which way it faces, and how long the ropes are. Low enough to be reached by a good raley */
+const SHARK = (() => { const T = TOWERS[5], d = [19.4, 14.6], n = Math.hypot(...d), x = T[0] + d[0] / n * 6.6, z = T[1] + d[1] / n * 6.6, F = TOWERS[2], y = 4.9; return { x, z, y, up: 12.1 - y, h: Math.atan2(F[1] - z, F[0] - x) }; })();
+const STEPS = [[0, 1.25], [12.94, 1.25], [17.7, .10]];
+const NARROW = { r14: .3, flatbar: .3, flatlong: .3, bent: .3, longa: .35, transfer: .25, wall: .3, step: .2, pipes: .45 };
 class Lap extends Sim {
   /* flying over something on an ollie or a raley */
   flyOver() {
@@ -189,7 +204,7 @@ class Lap extends Sim {
   }
   /* a big ollie, properly bent for: off the lake, over the lip and into the pool, or out of the pool and off the far end. A small one still takes the round rail, or just hops */
   poolJump(pop, i, c) {
-    const wet = this.phase === 'water', x = this.x, v = Math.max(6, this.vx); if (pop < (wet ? 4.25 : 3.9) || Math.abs((this.z + this.zf) * this.mir - c.o) > 1.9 || (wet ? x < -8 || x > -.9 : x < 4 || x > 12.2 || this.rail.sel || Math.abs(i.edge || 0) > .3 && !i.auto)) return false;
+    const wet = this.phase === 'water', x = this.x, v = Math.max(6, this.vx); if (pop < (wet ? 4.25 : 3.9) || Math.abs((this.z + this.zf) * this.mir - c.o) > 1.9 || (wet ? x < -8 || x > -.9 : x < 4 || x > 12.2 || this.rail.sel || Math.abs(i.edge || 0) > .3 && !i.auto || this.poolWay())) return false;
     const T = (5.8 - x) / v, y = this.y; this.cl = c; c.from = 'tech'; c.to = 0; c.g = 0; this.setFeature({ k: 9, id: c.id, o: c.o, s0: c.s0, len: c.len, sub: 1 }, this.lane); this.aim = true; this.phase = 'air'; this.exited = true; this.y = y; this.vx = v; this.vy = wet ? clamp(1.22 / T + 4.75 * T, 5.4, 7.6) : lerpN(5.0, 6.2, clamp((pop - 3.9) / .8, 0, 1)); this.t0 = this.t; this.thLock = 0; this.pt = .05; this.ext = this.load = this.pushT = 0; this.res.launch = .3; this.res.x0 = this.x; this.res.timing = 'good'; this.res.idle = false; this.res.gap = wet ? 'in' : 'out'; this.hit = .2; this.hitT = 0; return true;
   }
   /* the pool gap's up ramp is a kicker: bend, push anywhere on the way up, and the lip throws him into the pool with time for a trick. No push, and he just drops in off the lip */
@@ -243,6 +258,7 @@ class Lap extends Sim {
     for (const f of STATIONS) { const x = this.S0 - k - f.s0; if (x < .12 || x > (f.b === 'poolgap' ? 18.2 : f.len) - .2) continue; const h = this.inside(f, x, o - f.o); if (f.n && this.phase === 'water') continue;
       if (h == null && this.phase === 'water' && x > .6) { const w = (o - f.o), g = Math.sign(w), n = this.inside(f, x, w - g * .30); if (n != null && this.y < n - .26 && this.vz * this.mir * g < .9 && this.vz * this.mir * g > -2) { this.vz += (g * this.mir * 1.3 - this.vz) * Math.min(1, 16 * DT); this.hopZ = 0; } }        // close alongside, his legs would be in it: it nudges him clear
       if (h == null || this.y > h - .26) continue; const { y, vx, vy, vz, phase } = this;
+      if (this.loose && !(x < 1.3 || h - y < .42 && vy <= 1.5) && !(this.cl && !this.cl.pool)) { const w = o - f.o, a = this.sideOf(f, x, w, 1), b = this.sideOf(f, x, w, -1), g = a < b ? 1 : -1, s = f.s0 + k; if (Math.min(a, b) < 1) { if (-vz * this.mir * g > 2.3) { this.thump(f, s, x, g); return; } const dz = g * this.mir * (Math.min(a, b) + .02); this.z += dz; this.pts = this.pts.map((p, j) => j < 16 ? [p[0], p[1], p[2] + dz] : p); this.vz = g * this.mir * 1.5; const fresh = !this.fend || this.t - this.fend.t > .6; if (fresh) this.knock = { t: this.t }; this.fend = { t: this.t, t0: fresh ? this.t : this.fend.t0, g, f, s }; continue; } }
       if (this.feature.id !== f.id || this.feature.sub) { this.cl = null; this.onS = false; if (this.s3) this.s3 = 0; this.setFeature({ ...f, s0: f.s0 + k }, f.o > 0 ? 'out' : 'in'); Object.assign(this, { y, vx, vy, vz, phase }); } this.aim = true; this.free = false; this.cross = null; this.hopZ = 0;
       if (x < 1.3 || h - y < .42 && vy <= 1.5) { this.landT = 0; if (f.k) { this.slideOn(); this.exited = false; this.ext = 0; this.phase = 'ramp'; this.chiV = 0; this.hit = .3; this.hitT = 0; } else { this.vy = 0; this.lock(0, h); } } else { this.phase = 'water'; this.bail(f.k ? 'You rode into the side of the kicker. Line up with the ramp, or jump clear of it.' : 'You rode into the side of it. Line up with the ramp, or let go of Space to jump on.'); } return; }
   }
@@ -292,15 +308,115 @@ class Lap extends Sim {
   setLeg() { const n = this.leg, a = CORNERS[(n + NT - 1) % NT], b = CORNERS[n % NT], k = Math.floor(n / NT) * TOTAL; this.L0 = { o: a.E, s: a.se + (n % NT ? k : k - TOTAL), d: a.d2 }; this.next_ = { ...b, sa: b.sa + k, se: b.se + k }; const y = Math.atan2(a.d2[1], a.d2[0]); this.yaw = this.yaw == null ? y : this.yaw + wrap(y - this.yaw); }
   world() { if (this.corner) return this.wp; const { o, s, d } = this.L0, a = this.S0 - s, b = (this.z + this.zf) * this.mir; return [o[0] + d[0] * a - d[1] * b, o[1] + d[1] * a + d[0] * b]; }
   /* what is living in the pool gap. Two piranhas on the first lap. They breed every lap and sharks join them, and from the third lap the water is thrashing with fish. Bits: 1 piranhas, 2 sharks */
-  fish() { return this.laps ? 3 : 1; }
-  school() { const n = this.laps, p = this.fish(); return { kind: p, sharks: p & 2 ? Math.min(6, 2 * n) : 0, piranhas: [2, 18][n] || 64, wild: [1, 1.2, 1.7, 1.85][n] || Math.min(2.2, 1.6 + .1 * n) }; }
-  /* they go for the board. He keeps riding, short of a mouthful, and it is worth points */
+  /* how many there are at the start is set on the park page (LIFE). With LIFE.g off they never breed */
+  fish() { const g = LIFE.g ? this.laps : 0; return (LIFE.p ? 1 : 0) | (LIFE.s || g && LIFE.p ? 2 : 0); }
+  school() { const n = LIFE.g ? this.laps : 0, P = LIFE.p && Math.min(64, LIFE.p * ([1, 9][n] || 32)), H = Math.min(6, LIFE.p ? LIFE.s + 2 * n : LIFE.s * (1 + n)), lv = Math.max(n, P >= 40 || H >= 5 ? 2 : P >= 10 || H >= 2 ? 1 : 0); return { kind: this.fish(), sharks: H, piranhas: P, lv, wild: [1, 1.2, 1.7, 1.85][lv] || Math.min(2.2, 1.6 + .1 * lv) }; }
+  /* they go for the board. He keeps riding just as well, short of a mouthful, and it costs him points */
   nibble() {
-    const p = this.fish(); if (!p || this.over || this.phase === 'bail') { return; } const c = this.cl && this.cl.pool ? this.cl : this.feature && this.feature.b === 'poolgap' ? { s0: this.s0, o: this.feature.o } : null; if (!c) return; const X = this.x + this.s0 - c.s0, n = this.laps, wt = (this.z + this.zf) * this.mir - c.o;
-    if (X < 3.8 || X > 11.8 || Math.abs(wt) > 1.9 || this.y < 1 || this.y > 1.22 + Math.min(2.6, .16 + .30 * n)) return; if (this.gapN !== n) { this.gapN = n; this.gapB = 0; } if (this.gapB >= 1 + Math.floor(n / 3) || this.bites.length >= 9 || this.t - (this.bitT || -9) < .28) return;
-    if (Math.random() > DT * [.35, .9, 1.7, 2.3, 2.7, 3][Math.min(5, n)]) return; const shark = p === 2 || p === 3 && Math.random() < .4; let b = null; for (let k = 0; k < 12; k++) { b = [shark ? 1 : 0, Math.round((Math.random() * 1.7 - .85) * 100), Math.random() < .5 ? -1 : 1]; if (!this.bites.some(q => q[2] === b[2] && Math.abs(q[1] - b[1]) < 26)) break; }
-    this.bites.push(b); this.gapB++; this.bitT = this.t; this.add(shark ? 'Shark bit a chunk out of your board' : 'Piranha bit a chunk out of your board', Math.round((shark ? 300 : 150) * (1 + .25 * (n - 1)) / 10) * 10, { again: 0, bonus: 0, hop: 1 });
+    const p = this.fish(); if (!p || this.over || this.phase === 'bail') { return; } const Q = this.school(), many = Q.piranhas + 4 * Q.sharks; const c = this.cl && this.cl.pool ? this.cl : this.feature && this.feature.b === 'poolgap' ? { s0: this.s0, o: this.feature.o } : null; if (!c) return; const X = this.x + this.s0 - c.s0, n = Q.lv, wt = (this.z + this.zf) * this.mir - c.o;
+    if (X < 3.8 || X > 11.8 || Math.abs(wt) > 1.9 || this.y < 1 || this.y > 1.22 + Math.min(2, .45 + .2 * n)) return; if (this.gapN !== this.laps) { this.gapN = this.laps; this.gapB = 0; }
+    /* riding across at the level of the water he is likely to lose a couple of mouthfuls. Up in the air, or on one of the side rails, they mostly miss */
+    const low = this.y < 1.42; if (this.gapB >= (low ? 2 + (many > 30 ? 1 : 0) : 1) || this.bites.length >= 9 || this.t - (this.bitT || -9) < .32) return;
+    if (Math.random() > DT * (low ? Math.min(5, 2.6 + .12 * many) : Math.min(1.2, .10 + .03 * many))) return; const shark = p === 2 || p === 3 && Math.random() < .4; let b = null; for (let k = 0; k < 12; k++) { b = [shark ? 1 : 0, Math.round((Math.random() * 1.7 - .85) * 100), Math.random() < .5 ? -1 : 1]; if (!this.bites.some(q => q[2] === b[2] && Math.abs(q[1] - b[1]) < 26)) break; }
+    this.bites.push(b); this.gapB++; this.bitT = this.t; this.add(shark ? 'Aggghhh! A shark bit your board' : 'Aggghhh! A piranha bit your board', -Math.min(this.score, shark ? 100 : 50), { again: 0, bonus: 0, hop: 1, cost: 1 });
   }
+  /* ---------- how he cuts into a feature ----------
+     Straight in and a jump: he gets on, but the rope draws him off early to the inside. Eased off in good time: on top with a full pull. Still cutting hard as he jumps: high over it, and down on the outside. The later the cut began, the higher */
+  cuts(was) {
+    if (this.offWay) { if (this.fallOut && this.phase === 'air') { this.vz = this.offWay * 1.9; } else { this.offWay = 0; if (this.fallOut && !this.kk_) this.fallOut = false; } }
+    const f = this.feature; if (!f || f.none || this.corner || this.starting || this.s3) { this.pull = null; return; } const out = Math.sign(f.o) * this.mir, now = this.phase, plain = !this.kick && !f.sub && f.pr == null && !/^(poolgap|techrail|claudia)/.test(f.b || '');
+    if (now === 'water' && !this.exited && !this.landT) { if (this.edge * out > .22 && !this.mag) { this.cutD = (this.t - (this.cutE ?? -9) < .5 ? this.cutD || 0 : 0) + DT; this.cutE = this.t; } this.pull = null; }
+    const since = this.t - (this.cutE ?? -9), late = since < .2 && was.e * out > .5 ? clamp(1.25 - (this.cutD || 0) / 2.2, .25, 1) * Math.min(1, was.e * out + .1) : 0;
+    if (was.p === 'water' && now === 'ramp') this.lateK = late;
+    if (was.p === 'ramp' && now === 'air' && this.kick && this.lateK) { this.vy += 1.3 * this.lateK; this.vz += out * 1.5 * this.lateK; this.res.late = true; this.lateK = 0; }
+    if (was.p === 'water' && now === 'air' && plain && !this.ral && !this.landT && was.x > -10 && was.x < this.rail.L - 2.5 && Math.abs(was.z) < 4) {
+      if (late > 0 && was.z * out < .9) { const o = this.z * out; if (!this.olly) this.ollie(); this.free = true; this.toRail = false; this.hopZ = 0; this.vy = 6.1 + 2.2 * late; const T = 2 * this.vy / 8.9; this.vz = out * clamp((1.6 + (this.wide ? this.rail.w / 2 : 0) - o) / (T * .8), .8, 4.5); this.res.late = true; this.lateZ = { out, vz: this.vz }; this.res.timing = 'good'; }
+      else if (!this.olly || this.toRail) this.pull = since < 2.2 && this.cutD > .2 ? 'full' : 'in';
+    }
+    if (now !== 'air') this.lateZ = null; else if (this.lateZ) this.vz += clamp(this.lateZ.vz - this.vz, -9 * DT, 9 * DT);
+    if (was.p === 'rail' && now === 'air' && this.res.pull === 'full' && this.x > this.rail.L - 1.6) this.res.toEnd = true;
+    if (now === 'rail') { if (this.pull) this.res.pull = this.pull; if (was.p === 'rail') { const q = Math.round(this.th / (90 * D)); if (this.lastQ != null && q !== this.lastQ) this.res.slid = (this.res.slid || 0) + Math.abs(q - this.lastQ); this.lastQ = q; } else { this.lastQ = Math.round(this.th / (90 * D)); if (was.p === 'air' && this.pull) this.pullX = this.x; }
+      if (this.pull === 'full') this.vx += Math.max(0, this.v0 * 1.03 - this.vx) * 1.4 * DT;
+      if (this.pull === 'in' && plain && this.pullX != null && this.x > Math.max(2.4, this.pullX + Math.max(1.6, .24 * this.rail.L)) && this.x < this.rail.L - 1.5) { this.pull = null; this.pullX = null; this.offSide(-out); } }
+  }
+  /* off the side of what he is on, down to the water. way: which side, in his own directions */
+  offSide(way) { const r = this.res; this.fallOut = true; this.offWay = way; this.phase = 'air'; this.exited = true; this.hop = false; r.held = this.thLock = Math.round(this.th / (90 * D)) * 90; if (r.on == null) r.on = r.held; r.u = lockU(r); this.vy = .6; this.vz = way * 2; this.pt = 0; }
+  /* ---------- solid bodies ----------
+     no part of him goes into a feature beside him. A glancing touch and he fends himself off with a hand. Into a low one hard and he is catapulted up on top; into a tall one, he bounces off it and falls */
+  around() { const k = Math.floor(this.S0 / TOTAL + .02) * TOTAL, o = (this.z + this.zf) * this.mir; this.nearF = this.corner ? [] : STATIONS.map(f => ({ f, s: f.s0 + k })).filter(q => this.S0 > q.s - 4 && this.S0 < q.s + q.f.len + 9 && Math.abs(o - q.f.o) < 6); return this.nearF; }
+  /* how far sideways a point inside one is from its edge, on side g */
+  sideOf(f, x, w, g) { let d = 0; while (d < 3 && this.inside(f, x, w + g * d) != null) d += .05; return d; }
+  feats(p, r) {
+    let best = null; for (const { f, s } of this.nearF || []) { const x = p[0] + this.s0 - s, L = f.b === 'poolgap' ? 18.2 : f.len; if (x < .1 || x > L - .05) continue; const w = (p[2] + this.zf) * this.mir - f.o, g = Math.sign(w) || 1, h = this.inside(f, x, Math.abs(w) > r ? w - g * r : 0); if (h == null || p[1] > h + r || p[1] < -1.2) continue;
+      const up = h + r - p[1], sd = this.sideOf(f, x, w - g * r, g), b = up < sd ? [up, [0, 1, 0]] : [sd, [0, 0, g * this.mir]]; if (b[0] > 0 && b[0] < 2.6 && (!best || b[0] < best[0])) best = b; }
+    return best;
+  }
+  glance() {
+    const f = this.feature, X = this.x; if (f.sub || this.cl || !this.pts || X < 1) return false; const w = (this.z + this.zf) * this.mir - f.o, b = f.b && BOXES[f.b].bend, m = b ? b[2] * clamp((X - b[0]) / (b[1] - b[0]), 0, 1) : 0, g = Math.sign(w - m) || 1; if (-this.vz * this.mir * g > 2.3) { this.thump(f, this.s0, X, g); return true; }
+    const d = this.sideOf(f, X, w, g) + .03; if (d > 1.2) return false; const dz = g * this.mir * d; this.z += dz; this.pts = this.pts.map((p, j) => j < 16 ? [p[0], p[1], p[2] + dz] : p); this.vz = g * this.mir * 1.5; this.hopZ = 0; const fresh = !this.fend || this.t - this.fend.t > .6; if (fresh) this.knock = { t: this.t }; this.fend = { t: this.t, t0: fresh ? this.t : this.fend.t0, g, f, s: this.s0 }; return true;
+  }
+  thump(f, s, X, g) {
+    const H = topF(f, clamp(X + 2.6, .3, f.len - .3)); this.knock = { t: this.t, hard: 1 };
+    if (H - this.y < 1.0 && X < f.len - 4.5 && !/^(poolgap|techrail|claudia)/.test(f.b || '')) { const y = this.y, vx = Math.max(5, this.vx * .92), T = .62; this.cl = null; this.onS = false; this.setFeature({ ...f, s0: s }, f.o > 0 ? 'out' : 'in'); Object.assign(this, { phase: 'air', y, vx, vy: (H - y + .5 + 4.45 * T * T) / T, vz: 0, exited: false, free: false, aim: true, pt: 0, thLock: 0, load: 0, hopZ: 0 }); this.crossT = this.t + .9; this.cross = { t: this.t + T, y: H, up: 1, vx }; this.add('Catapulted onto the ' + (OVER[f.c] || 'feature'), 20, { again: 0, bonus: 0, hop: 1 }); return; }
+    this.vz = g * this.mir * 2.6; this.vy = Math.max(1.6, this.vy); this.chiV = 1.5; this.bail('You ran into the side of the ' + (OVER[f.c] || 'feature') + ' and bounced off. Come at it from a shallower angle, or line up with the ramp.');
+  }
+  bodies() {
+    if (this.phase !== 'water' && this.phase !== 'air' || this.starting || this.corner || this.over || this.cross || this.wall || this.sb && this.t - this.sb.t < .2 || !this.pts) { this.fendOff(); return; } const o = (this.z + this.zf) * this.mir, soft = !!(this.fallOut || this.cl);
+    for (const { f, s } of this.around()) {
+      const X = this.S0 - s, bend = f.b && BOXES[f.b].bend, mid = bend ? bend[2] * clamp((X - bend[0]) / (bend[1] - bend[0]), 0, 1) : 0, off = o - f.o - mid; if (this.inside(f, X, off + mid) != null) continue; const g = Math.sign(off) || 1; let deep = 0, far = 0;
+      for (let j = 0; j < 18; j++) { const p = j < 16 ? this.pts[j] : mad(this.pts[0], this.pts[18], j === 16 ? .6 : -.6), x = p[0] + this.s0 - s; if (x < .25 || x > (f.b === 'poolgap' ? 18.2 : f.len) - .05 || p[1] < -.1) continue; const w = (p[2] + this.zf) * this.mir - f.o, h = this.inside(f, x, w); if (h == null || p[1] > h - .04) continue; deep = Math.max(deep, this.sideOf(f, x, w, g)); far = Math.max(far, x); }
+      if (deep < .03) continue; const into = -this.vz * this.mir * g, H = topF(f, clamp(X + 2.6, .3, f.len - .3)), fresh = !this.fend || this.t - this.fend.t > .6;
+      if (!soft && fresh && into > 2.3 && far > 1.1 && this.phase !== 'bail') { this.thump(f, s, X, g); return; }
+      const dz = g * this.mir * Math.min(deep, .10); this.z += dz; this.pts = this.pts.map((p, j) => j < 16 ? [p[0], p[1], p[2] + dz] : p); this.vz += clamp(g * this.mir * 1.5 - this.vz, -40 * DT, 40 * DT); this.hopZ = 0; if (fresh) this.knock = { t: this.t }; this.fend = { t: this.t, t0: fresh ? this.t : this.fend.t0, g, f, s };
+    }
+    this.fendOff();
+  }
+  /* the hand on that side goes out to the plastic and pushes */
+  fendOff() {
+    const q = this.fend; if (!q || this.t - q.t > .5 || this.phase === 'bail' || !this.pts) return; const P = this.pts, k = Math.min(1, (this.t - q.t0 + .02) / .08) * (1 - Math.max(0, this.t - q.t - .15) / .35), side = -q.g * this.mir, a = P[10][2] * side > P[11][2] * side ? 0 : 1, S = P[10 + a], x = S[0] + .25, X = x + this.s0 - q.s, L = q.f.len; if (X < 0 || X > L) return;
+    let w = (S[2] + this.zf) * this.mir - q.f.o, n = 0; while (this.inside(q.f, X, w) == null && n++ < 24) w -= q.g * .05; const h = Math.min(topF(q.f, X), S[1] - .1), T = [x, h, (w + q.f.o) * this.mir - this.zf], d = T.map((v, c) => v - S[c]), l = Math.hypot(...d), r = Math.min(l, .56) / (l || 1), H = S.map((v, c) => v + d[c] * r), m = [0, 1, 2].map(c => S[c] + d[c] * r * .5), E = [m[0] - .10, m[1] - .12 * (1.1 - r * l / .56), m[2]];
+    const mix = (p, t) => p.map((v, c) => v + (t[c] - v) * k); this.pts = P.map((p, j) => j === 14 + a ? mix(p, H) : j === 12 + a ? mix(p, E) : p);
+  }
+  /* ---------- the shark under the arm of tower five ---------- */
+  /* near enough to go for it: a raley works here even though he is coming into the corner */
+  sharky() { const c = CORNERS[4], w = this.world(), a = (w[0] - c.T[0]) * c.d1[0] + (w[1] - c.T[1]) * c.d1[1]; return a > -40 && a < 2 && Math.hypot(w[0] - c.T[0], w[1] - c.T[1]) < 45; }
+  /* out flat on the end of the rope, he can reach it. Going near, he stretches for it. Any part of him or the board will do */
+  slap() {
+    if (this.phase !== 'air' || !this.ral || !this.sharky()) return; const w = this.world(), c = Math.cos(this.yaw), s = Math.sin(this.yaw), g = this.mir, dx = SHARK.x - w[0], dz = SHARK.z - w[1], f = dx * c + dz * s, l = (-dx * s + dz * c) * g, lap = this.laps;
+    if (this.slapL !== lap && f > 0 && f < 22 && Math.abs(l) < 7) { const land = (this.vy + Math.sqrt(this.vy * this.vy + 17.8 * Math.max(0, this.y))) / 8.9, need = f / Math.max(.3, land * .62); if (need > this.vx) this.vx = Math.min(11.5, this.vx + Math.min(14 * DT, need - this.vx)); const t = Math.max(.15, f / Math.max(4, this.vx)); this.vz += clamp(l / t - this.vz, -16 * DT, 16 * DT); const y = this.y + this.vy * t - 4.45 * t * t, h = SHARK.y - .45 - y; if (Math.abs(h) < 2.6) this.vy += clamp(h / t * 2, -5 * DT, 5 * DT); }
+    if (this.slapL === lap) return; const u = [Math.cos(SHARK.h), Math.sin(SHARK.h)], P = this.pts, B = [...P.slice(1, 16), P[0], mad(P[0], P[18], .66), mad(P[0], P[18], -.66)];
+    for (const p of B) { const a = p[0] - this.x, b = (p[2] - this.z) * g, X = w[0] + a * c - b * s - SHARK.x, Z = w[1] + a * s + b * c - SHARK.z, k = clamp(X * u[0] + Z * u[1], -1.5, 1.4); if (Math.hypot(X - u[0] * k, Z - u[1] * k, p[1] - SHARK.y) > .48) continue;
+      this.slapL = lap; this.slapT = this.t; const n = 'Raley into the shark', q = this.seen_ = (this.seen_ || 0) + 1; this.add(n, Math.round(2500 / Math.pow(1.5, q - 1) / 10) * 10, { again: q - 1, bonus: 0, hop: 1 }); return; }
+  }
+  /* ---------- beginners who fell at corner one ---------- */
+  /* where they are now. They tread water until he is on his way, then set off for the supervisor under the umbrella. A new lot has fallen in by the next lap */
+  novs() {
+    const l = this.nov; if (l && l.hit != null) return l; if (l && l.n === LIFE.b && l.lap === this.laps) return l; const c = CORNERS[0], w = (x, o) => [c.T[0] + c.d1[0] * x - c.d1[1] * o, c.T[1] + c.d1[1] * x + c.d1[0] * o], to = w(34, 14);
+    const r = FELL.slice(0, LIFE.b).map((q, i) => { const a = w(...q), h = Math.atan2(to[1] - a[1], to[0] - a[0]); return { i, a, x: a[0], z: a[1], h, d: 0 }; }); return this.nov = Object.assign(r, { n: LIFE.b, lap: this.laps });
+  }
+  dunk() {
+    if (!LIFE.b && !this.nov) return; const l = this.novs(), lap = Math.floor(this.S0 / TOTAL) * TOTAL, near = this.S0 - lap - CORNERS[0].sa;
+    for (const q of l) { if (q.doll) { q.doll.step(); if (++q.k % 2) q.rec.push(q.doll.x.slice(0, 18).map(v => [...v])); continue; } if (near > -75) { q.d = Math.min(40, q.d + SWIM * DT); q.x = q.a[0] + Math.cos(q.h) * q.d; q.z = q.a[1] + Math.sin(q.h) * q.d; } }
+    if (this.phase === 'bail' || this.over) { this.leapt = null; return; } if (this.phase !== 'water' && this.phase !== 'air' || this.starting || near < -60 || near > 60) return;
+    const w = this.world(), c = Math.cos(this.yaw), s = Math.sin(this.yaw), g = this.mir, at = p => { const a = p[0] - this.x, b = (p[2] - this.z) * g; return [w[0] + a * c - b * s, p[1], w[1] + a * s + b * c]; }, P = this.pts, B = [P[0], mad(P[0], P[18], .62), mad(P[0], P[18], -.62), P[8], P[9]].map(at);
+    for (const q of l) {
+      const u = [Math.cos(q.h), Math.sin(q.h)]; let d = 9, low = 9; for (const b of B) for (const k of [.55, .1, -.4]) { const e = Math.hypot(b[0] - q.x - u[0] * k, b[2] - q.z - u[1] * k); if (e < d) d = e; if (e < .75) low = Math.min(low, b[1]); }
+      if (d < .42 && low < .36) return this.crunch(q, w, c, s); if (this.phase === 'air' && d < .65 && low >= .36) (this.leapt = this.leapt || new Set()).add(q.i);
+    }
+    if (this.leapt && this.phase === 'water') { const n = this.leapt.size; this.leapt = null; const name = n > 1 ? `Ollie over ${n} beginners` : 'Ollie over a beginner', again = this.seen[name] || 0; this.seen[name] = again + 1; this.add(name, Math.max(50, Math.round(300 * n * (1 + .25 * (n - 1)) / Math.pow(2, again) / 10) * 10), { again, bonus: 0, hop: 1 }); }
+  }
+  /* straight into one: up they both go, one to each side */
+  crunch(q, w, c, s) {
+    const g = this.mir, dx = q.x - w[0], dz = q.z - w[1], side = Math.sign(-dx * s + dz * c) || 1, v = Math.hypot(this.vx, this.vz), F = [this.vx * c - this.vz * g * s, this.vx * s + this.vz * g * c].map(a => a / (v || 1)), l = this.nov, k = clamp(v / 8, .7, 1.25);
+    this.leapt = null; this.bail('You rode into a beginner in the water. Steer round them, or ollie right over the top.'); this.res.edge = 'Beginner down'; this.big = 1.1; this.vx *= .55; this.vz = -side * g * 1.7; this.vy = 9 * k; this.tumble = [-11, -6 * side * g]; this.snag = 1;
+    const p = novBody(q, this.t, true), pts = [p.P, ...p.x.slice(0, 15), [0, 0, 0], [0, 0, 0], p.n, [0, 1, 0], p.f, p.f, p.f, [0, 0, 1]], S = { vx: 0, vy: 0, vz: 0, tumble: [0, 0], pivot: 0, snag: 1, from: 'water', phi: 0, x: 0, t: 0, lap: true, big: 1.1, wide: true, kick: false, rail: { L: 0 }, cfg: {}, res: { fail: '' } }, d = new Doll(S, pts, pts);
+    S.shore = () => ground(d.x[0][0], d.x[0][2]); d.solid = () => null; d.o1 = d.o2 = 1e-4; const H = p.x[0], V = [F[0] * v * .5 - F[1] * side * 2.1, 9.4 * k, F[1] * v * .5 + F[0] * side * 2.1], W = [F[1] * 6, 3 * side, -F[0] * 6];
+    d.v = d.x.map((a, i) => { const r = [a[0] - H[0], a[1] - H[1], a[2] - H[2]]; return i > 14 ? [V[0] * 1.3, 4.5, V[2] * -.6] : [V[0] + W[1] * r[2] - W[2] * r[1], V[1] + W[2] * r[0] - W[0] * r[2], V[2] + W[0] * r[1] - W[1] * r[0]]; });
+    q.doll = d; q.rec = [d.x.slice(0, 18).map(a => [...a])]; q.k = 0; q.at = l.hit = this.t;
+  }
+  /* the joints of each of them at time t of the ride, in lake coordinates */
+  afloat(t) { if (!LIFE.b && !(this.nov && this.nov.hit != null)) return []; return this.novs().map(q => { if (!q.rec || t < q.at) return novBody(q, t).x; return q.rec[Math.max(0, Math.min(q.rec.length - 1, Math.round((t - q.at) / DT / 2)))]; }); }
+  step(i) { const was = this.phase === 'rail' || this.phase === 'air' ? { p: this.phase, th: this.thT } : { p: this.phase, e: this.edge, x: this.x, z: this.z, vz: this.vz, k: this.kick }; if (this.phase === 'rail' && this.rail.box === 'poolgap' && !i.auto && Math.abs(i.edge || 0) > .3) this.pw_ = { g: Math.sign(i.edge) * this.mir, t: this.t }; const r = this.ride(i); this.dunk(); this.slap(); if (this.loose) this.cuts(was); this.bodies(); return r; }
   /* the solid things near him, turned into his own directions */
   things() {
     const w = this.world(); if (!this.close || Math.hypot(w[0] - this.close.x, w[1] - this.close.z) > 3) { const d = this.dockAt || (this.dockAt = startDock(this.crew)); this.close = { x: w[0], z: w[1], l: [d, ...SOLID].filter(q => Math.hypot(q.x - w[0], q.z - w[1]) < q.R + 6.5) }; } if (!this.close.l.length) return null;
@@ -383,24 +499,35 @@ class Lap extends Sim {
   steer(v, k) { return clamp(((v - this.vz) * k + 2.4 * this.vz - this.T * (this.cz - this.z) / this.rope / 80) / 6.5, -1, 1); }
   /* the magnet: over the last 20 m, hands off and near enough, he drifts onto the line of the feature. Any steering overrides it, and so does carving away. Gives the sideways speed he should have, or null where it does not reach */
   magnet(x, z, vz) {
-    const f = this.feature; if (!f || f.none || f.sub || this.landT || this.exited || this.corner || this.starting || x < -36 || x > .3) return null; const d = z - this.lineAt(z); if (Math.abs(d) > 2.6 || vz * Math.sign(d) > 1.6 && Math.abs(d) > .5) return null;
+    const f = this.feature; if (!f || f.none || f.sub || this.landT || this.exited || this.corner || this.starting || x < -36 || x > .3) return null; const d = z - this.lineAt(z); if (Math.abs(d) > 3 || vz * Math.sign(d) > 2.4 && Math.abs(d) > .7) return null;
     return clamp(-d * Math.max(4, this.vx) / Math.max(1.3, .25 - x), -4, 4);        // just enough to run dead straight down the line to its end
   }
   /* a box with a narrower rail beside it, close enough to jump to. g: which side the rail is, right plus */
   mate(f = this.feature) { if (!f || f.pr == null || f.sub || !BOXES[f.b] || BOXES[f.b].w < 1.6) return null; let t = null; for (const q of STATIONS) if (q.pr === f.pr && q.id !== f.id && (BOXES[q.b]?.w ?? 9) < 1.5) t = q; if (!t) return null; let top = 0; for (const [x, y] of BOXES[f.b].p) if (y > topF(f, top) + .01) top = x; return { t, g: Math.sign(t.o - f.o), top, w: -Math.sign(t.o - f.o) * (BOXES[f.b].w / 2 - .42) }; }
   /* where the way onto it begins. A bare handrail has no ramp, so unless he is bent to jump he runs up just beside it: a jump from there takes him on, and without one he rides by. Beside another rail, a box is entered at the corner away from it, to ride up it at an angle */
+  /* up the front of the pool gap: to the left of the up rail, up the rail itself, or to the right of it. The rail starts well clear of the water, so close in and not bent to jump there are only the two sides */
+  upLane(w) { return w > -.05 && w < 1.0 && (this.x < -4 || this.load > .2 || this.pushT) ? .5 : w > .5 ? 1.45 : -.6; }
+  /* out of the pool: a line to each side rail, and one straight on down the steps. Which way he last steered says which one he will take when he jumps */
+  poolWay() { return this.pw_ && this.t - this.pw_.t < .9 ? this.pw_.g : 0; }
+  poolGuide() {
+    const f = this.feature, o0 = (this.z + this.zf) * this.mir, s = this.s0, W = this.poolWay(), L = (g, a, b, h0, h1) => ({ id: f.id + 'out' + g, base: 1.27, way: [[s + a, f.o + g * (g ? 2.25 : 0)], [s + b, f.o + g * (g ? 2.25 : 0)]], top: S => { const x = S - s; return g < 0 ? pick([[10.6, 1.25], [11.3, 1.25], [11.6, 1.30], [12.1, 1.48], [12.59, 1.66], [13.09, 1.63], [18.2, .55]], x) : g ? pick([[10.6, 1.25], [10.9, 1.25], [11.1, 1.31], [11.6, 1.50], [12.1, 1.68], [12.4, 1.75], [18.2, 1.75]], x) : pick(STEPS, x); } });
+    return { at: [this.S0, o0], ok: true, miss: 0, id: f.id + 'out' + W, lines: [L(-1, 10.9, 18), L(0, 12.3, 17.6), L(1, 10.9, 18)] };
+  }
   lineAt(z) {
-    const M = this.mir || 1; if (!this.wide) return this.load > .2 || this.pushT ? 0 : .62 * (Math.sign(z) || 1); if (this.rail.box === 'poolgap') return (z * M > .5 ? 1.45 : -.6) * M; const m = this.mate(); if (m) return m.w * M; return 0;
+    const M = this.mir || 1; if (!this.wide) return this.load > .2 || this.pushT ? 0 : .62 * (Math.sign(z) || 1); if (this.rail.box === 'poolgap') return this.upLane(z * M) * M; const m = this.mate(); if (m) return m.w * M; return 0;
   }
   /* where he will get to if he lets go of the steering now: worked out with the same sums as the ride itself. ok: it ends on the feature. end: the bottom of the way onto it, which is where the line on the water is drawn to */
   guide() {
-    const f = this.feature; if (!this.loose || !f || f.none || f.sub || this.phase !== 'water' || this.corner || this.landT || this.starting || this.exited || this.s3 || this.rev || this.x < -40 || this.x > -.7) return null; const o0 = (this.z + this.zf) * this.mir; if (o0 * f.o < 0 || Math.abs(o0) < 1.2 && !(this.vz * this.mir * Math.sign(f.o) > .8)) return null;
+    const f = this.feature; if (this.loose && this.phase === 'rail' && this.rail.box === 'poolgap' && !this.rail.sel && !f.sub && !this.corner && this.x > 3.4 && this.x < 10.7) return this.poolGuide(); if (!this.loose || !f || f.none || f.sub || this.phase !== 'water' || this.corner || this.landT || this.starting || this.exited || this.s3 || this.rev || this.x < -40 || this.x > -.7) return null; const o0 = (this.z + this.zf) * this.mir; if (o0 * f.o < 0 || Math.abs(o0) < 1.2 && !(this.vz * this.mir * Math.sign(f.o) > .8)) return null;
     let x = this.x, z = this.z, vz = this.vz, e = this.edge, T = this.T || 0; const vx = Math.max(4, this.vx), h = 1 / 40, a0 = Math.abs(f.o); for (let n = 0; n < 420 && x < 0; n++) {
       T += (480 - T) * h * .9; const m = this.magnet(x, z, vz), a = Math.abs((z + this.zf) * this.mir), aim = Math.abs(a - a0) < 2.6, home = this.cz + this.rest * this.mir - z, v = m !== null ? m : aim && x > -32 ? clamp(home * .32, -1.25, 1.25) : clamp(home * 1.05, -2.7, 2.7), Tz = T * (this.cz - z) / this.rope, want = clamp(((v - vz) * (m !== null ? 5 : 2.5) + 2.4 * vz - Tz / 80) / 6.5, -1, 1);
       if (m !== null) vz += clamp((m - vz) * 5, -7, 7) * h; e += (want - e) * Math.min(1, h * 7); vz += (e * 6.5 - 2.4 * vz + Tz / 80) * h; if (m === null && !this.kick && aim && x > -26 && Math.abs(z) < 3.2) vz += clamp(-9 * z - 5 * vz - e * 9, -13, 13) * (1 - Math.abs(z) / 3.2) * h; z += vz * h; x += vx * h; }
-    const miss = Math.abs(z - this.lineAt(z)), lap = this.s0 - STATIONS[f.id].s0, way = q => { const m = this.mate(q), s = q.s0 + lap; return m ? [[s, q.o + m.w], [s + m.top, q.o]] : [[s, q.o + (q.b === 'poolgap' ? this.lineAt(this.z) * this.mir : 0)]]; }, top = q => x => topF(q, x - q.s0 - lap);
+    /* cutting at it, however hard: as long as the cut will bring him to the line in time, he is on it */
+    const hot = (() => { const d = this.lineAt(this.z) - this.z, g = Math.sign(d), t = -this.x / vx; return Math.abs(this.edge) > .25 && (this.edge * g > 0 && Math.abs(d) < Math.max(0, this.vz * g) * t * 1.2 + .35 * t * t * Math.abs(this.edge) * 3 + 1.2 && Math.max(0, this.vz * g) * Math.min(t, .7) < Math.abs(d) + 2.6 || Math.abs(d) < .6 && Math.abs(this.vz) * Math.min(t, .7) < 2.6); })();
+    const miss = hot ? Math.min(.2, Math.abs(z - this.lineAt(z))) : Math.abs(z - this.lineAt(z)), lap = this.s0 - STATIONS[f.id].s0, way = q => { const m = this.mate(q), s = q.s0 + lap; return m ? [[s, q.o + m.w], [s + m.top, q.o]] : [[s, q.o + (q.b === 'poolgap' ? this.lineAt(this.z) * this.mir : 0)]]; }, top = q => x => topF(q, x - q.s0 - lap);
     /* side by side, there is a line to each. The one he is lined up for is the one that can turn green */
     const lines = [{ id: f.id, way: way(f), top: top(f) }]; if (f.pr != null) for (const q of STATIONS) if (q.pr === f.pr && q.id !== f.id && q.s0 + lap - this.S0 > .7) lines.push({ id: q.id, way: way(q), top: top(q) });
+    if (f.b === 'poolgap') { const s = f.s0 + lap, b = this.upLane(z * this.mir), l = w => ({ id: f.id + 'in' + w, way: [[s, f.o + w], [s + 3.1, f.o + w]], top: S => w === .5 ? .68 + .287 * clamp(S - s, 0, 3.12) : poolTop(clamp(S - s, 0, 3.3), 0) }); lines.splice(0, 1, l(-.6), l(.5), l(1.45)); return { at: [this.S0, o0], ok: miss < .42, miss, id: f.id + 'in' + b, lines }; }
     return { at: [this.S0, o0], ok: miss < (this.wide ? .42 : .34), miss, id: f.id, lines };
   }
   lineEdge() {
@@ -466,7 +593,7 @@ class Lap extends Sim {
     this.score += pts; this.log.push({ name, pts, t: this.t, lap: this.laps, st: this.st, lane: this.lane, s: this.S0, ...more });
   }
   overDock() { const k = this.corner; return !!k && (this.wp[0] - k.E[0]) * -k.d2[1] + (this.wp[1] - k.E[1]) * k.d2[0] > START - 1.0; }
-  step(i) {
+  ride(i) {
     if (this.slide && this.green && this.phase === 'air') { const k = this.corner, l = k ? (this.wp[0] - k.E[0]) * -k.d2[1] + (this.wp[1] - k.E[1]) * k.d2[0] : 0, q = (DOCK.top - l) / DOCK.slide, w = k ? (this.wp[0] - k.E[0]) * k.d2[0] + (this.wp[1] - k.E[1]) * k.d2[1] - AHEAD : 9; if (q < 1.02 && w < DOCK.grn[1] + .25) { this.y = Math.max(.01, DECK - (DECK + .02) * clamp(q, 0, 1)); this.vy = q > 0 ? -.2 : .06; this.tip += ((q > 0 ? -.13 : 0) - this.tip) * Math.min(1, 9 * DT); } else this.vy = Math.min(this.vy, -.3); }        // down the green slope and into the water
     else if (this.slide && this.phase === 'air') { if (this.overDock()) { this.y = DECK; this.vy = .06; } else { this.vy = Math.min(this.vy, -.5); this.tip -= 1.5 * DT; } }          // flat along the boards, then the nose tips off the end into the water
     /* a slide start is never a jump: he stays down on bent knees into the water, and only stands up once he is riding */
@@ -541,5 +668,5 @@ class LapPilot {
 }
 /* maps draw features further from the wire than they are, so they can be told apart. Never so far that one lands on the bank or the island: want is how far, half is how wide its mark is, both in metres */
 const mapOut = (f, want, half) => { const sd = f.o > 0 ? 1 : -1; let e = 99; for (let q = -f.len / 2; q <= f.len / 2 + .1; q += Math.max(1, f.len / 6)) e = Math.min(e, edgeAt(f.s + q, sd)); if (f.d) { const out = Math.max(half * 2 + 4, Math.min(want + half, e - half)); return sd * (f.d === 'b' ? out : out - 2 * half); } return sd * Math.max(7, Math.min(want, e - half)); };
-root.Lake = { TERRACE_H: .95, rise, HILL, DOCK, STALL, YARD, FENCE, PILLOWS, CANOPY, FLAGS, mapOut, beside, beyond, units, twin, front, lenOf, SOLID, ball, box, startDock, ground, setShore, TERRACE, WAY, CARS, WALK, ROUND, SUNNY, clearBank, CORNERS, cornerHint, LAKE, NORTH, ISLAND, FLOATS, TOWERS, PATH, TOTAL, along, place, STATIONS, ORIGINAL, WHAT, HOME, LEGS, MOST, slot, squeeze, lenOf, cleanPark, setPark, SIDE, START, AHEAD, DECK, Lap, LapPilot, U, OX, OY, m, points };
+root.Lake = { TITLE, SAVED, SHARK, LIFE, LIFE0, cleanLife, setLife, TERRACE_H: .95, rise, HILL, DOCK, STALL, YARD, FENCE, PILLOWS, CANOPY, FLAGS, mapOut, beside, beyond, units, twin, front, lenOf, SOLID, ball, box, startDock, ground, setShore, TERRACE, WAY, CARS, WALK, ROUND, SUNNY, clearBank, CORNERS, cornerHint, LAKE, NORTH, ISLAND, FLOATS, TOWERS, PATH, TOTAL, along, place, STATIONS, ORIGINAL, WHAT, HOME, LEGS, MOST, slot, squeeze, lenOf, cleanPark, setPark, SIDE, START, AHEAD, DECK, Lap, LapPilot, U, OX, OY, m, points };
 })(typeof window === 'undefined' ? globalThis : window);
