@@ -8,6 +8,7 @@
      DELETE /shared/:id/:n  owner only: take down somebody's shared layout, for good
      DELETE /rider/:id/:n   the same for a shared rider
    Riders travel with the layouts: a list called riders in each answer, and in what is saved. A game that sends none leaves them as they are.
+     PUT /vote             { id, n, on }: my upvote for somebody's shared layout, or taking it back
      GET /rides            rides together that have been given a name and are open now
      PUT /ride             say that one is open: { code, name, n, left, full, k }. k is made up by the page that holds the ride, so that nobody else can rename it. No name takes it off the list. It drops off by itself a minute after the last word from it
      GET /along/:layout    a WebSocket: everybody riding the same layout just now sees the others. layout is a hash of its features. Nothing is kept, and nobody is told where anybody else is connecting from
@@ -20,7 +21,7 @@ const text = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200
 const layout = q => {
   if (!q || typeof q !== 'object' || !Array.isArray(q.p) || q.p.length > 40) return null; const n = text(q.n, 30); if (!n) return null; const p = [];
   for (const f of q.p) { if (!f || !/^[a-zA-Z0-9]{1,14}$/.test(f.c) || f.w !== 'l' && f.w !== 'r' || typeof f.s !== 'number' || !(f.s >= 0 && f.s < 2000)) return null; p.push({ c: f.c, w: f.w, s: Math.round(f.s * 100) / 100, ...(f.d === 'a' || f.d === 'b' ? { d: f.d } : {}) }); }
-  const l = (Array.isArray(q.l) ? q.l : []).slice(0, 4); if (l.length !== 4 || !l.every(v => Number.isInteger(v) && v >= 0 && v <= 64)) return null; return { n, p, l };
+  const l = (Array.isArray(q.l) ? q.l : []).slice(0, 5); if (l.length < 4 || !l.every(v => Number.isInteger(v) && v >= 0 && v <= 64)) return null; return { n, p, l };
 };
 /* and only something shaped like a rider: a name, female, goofy, height in inches, and the kit as small numbers. t is when it was last changed */
 const rider = q => { if (!q || typeof q !== 'object' || !Array.isArray(q.k) || q.k.length < 6 || q.k.length > 24 || !q.k.every(v => Number.isInteger(v) && v >= 0 && v < 100) || !Number.isInteger(q.h) || q.h < 48 || q.h > 83) return null; const n = text(q.n, 12); return { n, f: !!q.f, g: !!q.g, h: q.h, k: q.k, t: Number.isSafeInteger(q.t) && q.t > 0 ? q.t : 0, ...(q.s && n ? { s: 1 } : {}) }; };
@@ -32,8 +33,8 @@ export default {
     try {
       const path = new URL(req.url).pathname.split('/').filter(Boolean).map(decodeURIComponent), D = env.DB, now = Date.now(), M = req.method, owner = () => same(req.headers.get('x-owner'), env.OWNER_HASH);
       if (M === 'GET' && path[0] === 'layouts') {
-        const [a, b, c] = await D.batch([D.prepare('SELECT id, name, data FROM shared ORDER BY at DESC LIMIT 200'), D.prepare("SELECT data FROM park WHERE k = 'default'"), D.prepare('SELECT id, data FROM crewshared ORDER BY at DESC LIMIT 200')]);
-        return say({ shared: a.results.map(r => ({ id: r.id, by: r.name, ...JSON.parse(r.data) })), def: b.results[0] ? JSON.parse(b.results[0].data) : null, riders: c.results.map(r => ({ id: r.id, ...JSON.parse(r.data) })) }, 200, { 'cache-control': 'public, max-age=15' });
+        const [a, b, c] = await D.batch([D.prepare('SELECT s.id, s.name, s.data, (SELECT COUNT(*) FROM votes v WHERE v.id = s.id AND v.n = s.n) AS v FROM shared s ORDER BY s.at DESC LIMIT 200'), D.prepare("SELECT data FROM park WHERE k = 'default'"), D.prepare('SELECT id, data FROM crewshared ORDER BY at DESC LIMIT 200')]);
+        return say({ shared: a.results.map(r => ({ id: r.id, by: r.name, ...JSON.parse(r.data), v: r.v })), def: b.results[0] ? JSON.parse(b.results[0].data) : null, riders: c.results.map(r => ({ id: r.id, ...JSON.parse(r.data) })) }, 200, { 'cache-control': 'public, max-age=15' });
       }
       if (M === 'GET' && (path[0] === 'along' || path[0] === 'room')) {
         if (!ok) return no(403, 'not from here'); if (!(path[0] === 'room' ? /^[A-Z2-9]{6}$/ : /^[0-9a-f]{32}$/).test(path[1] || '')) return no(400, 'no such place'); if ((req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return no(426, 'websocket only');
@@ -41,7 +42,7 @@ export default {
         return env.LAKE.get(env.LAKE.idFromName(path[0] === 'room' ? 'room ' + path[1] : path[1])).fetch(req);
       }
       const key = (req.headers.get('authorization') || '').replace(/^Bearer /, ''), id = /^[0-9a-f]{40}$/.test(key) ? (await hash(key)).slice(0, 24) : '';
-      if (M === 'GET' && path[0] === 'me') { const r = id ? await D.prepare('SELECT data FROM riders WHERE id = ?').bind(id).first() : null, c = id ? await D.prepare('SELECT data FROM crew WHERE id = ?').bind(id).first() : null; return say({ id, owner: await owner(), list: r ? JSON.parse(r.data) : null, riders: c ? JSON.parse(c.data) : null }); }
+      if (M === 'GET' && path[0] === 'me') { const r = id ? await D.prepare('SELECT data FROM riders WHERE id = ?').bind(id).first() : null, c = id ? await D.prepare('SELECT data FROM crew WHERE id = ?').bind(id).first() : null; const v = id ? (await D.prepare('SELECT id, n FROM votes WHERE who = ? LIMIT 500').bind(id).all()).results.map(q => [q.id, q.n]) : []; return say({ id, owner: await owner(), list: r ? JSON.parse(r.data) : null, riders: c ? JSON.parse(c.data) : null, votes: v }); }
       if (M === 'GET' && path[0] === 'rides') { const q = await D.prepare("SELECT code, name, n, secs, full, at FROM rides WHERE at > ? ORDER BY at DESC LIMIT 40").bind(now - FRESH).all(); return say({ rides: q.results.map(r => ({ code: r.code, name: r.name, n: r.n, left: r.secs ? Math.max(1, Math.round(r.secs - (now - r.at) / 1000)) : 0, full: !!r.full })) }); }
       if (M !== 'PUT' && M !== 'DELETE') return no(404, 'nothing here');
       /* so that no one visitor can fill the place up. Word of an open ride is counted apart from saves, as it comes every half minute */
@@ -52,6 +53,12 @@ export default {
         const b = body || {}, num = (v, m) => Number.isInteger(v) && v >= 0 && v <= m ? v : 0, name = text(b.name, 20); if (!/^[A-Z2-9]{6}$/.test(b.code) || typeof b.k !== 'string' || !/^[0-9a-f]{20,64}$/.test(b.k)) return no(400, 'not a ride'); const k = (await hash(b.k)).slice(0, 24);
         if (!name) await D.prepare('DELETE FROM rides WHERE code = ? AND k = ?').bind(b.code, k).run(); else await D.batch([D.prepare('INSERT INTO rides (code, name, n, secs, full, k, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET name = excluded.name, n = excluded.n, secs = excluded.secs, full = excluded.full, k = excluded.k, at = excluded.at WHERE rides.k = excluded.k OR rides.at < excluded.at - 60000').bind(b.code, name, num(b.n, 9), num(b.left, 999), b.full ? 1 : 0, k, now), D.prepare('DELETE FROM rides WHERE at < ?').bind(now - 3600000)]);
         return say({ ok: true });
+      }
+      /* one upvote from each player for each shared layout, never for one's own. on: false takes it back */
+      if (M === 'PUT' && path[0] === 'vote') {
+        if (!id) return no(401, 'no key'); const b = body || {}, n = text(b.n, 30).toLowerCase(); if (!/^[0-9a-f]{24}$/.test(b.id) || !n) return no(400, 'not a layout'); if (b.id === id) return no(403, 'that one is yours');
+        if (b.on === false) await D.prepare('DELETE FROM votes WHERE id = ? AND n = ? AND who = ?').bind(b.id, n, id).run(); else { if (!(await D.prepare('SELECT 1 AS y FROM shared WHERE id = ? AND n = ?').bind(b.id, n).first())) return no(404, 'not shared'); await D.prepare('INSERT OR IGNORE INTO votes (id, n, who, at) VALUES (?, ?, ?, ?)').bind(b.id, n, id, now).run(); }
+        return say({ ok: true, v: (await D.prepare('SELECT COUNT(*) AS v FROM votes WHERE id = ? AND n = ?').bind(b.id, n).first()).v });
       }
       if (M === 'PUT' && path[0] === 'me') {
         if (!id) return no(401, 'no key'); if (!body || !Array.isArray(body.list) || body.list.length > 30) return no(400, 'not understood'); const name = text(body.by, 12), seen = new Set(), list = [];
