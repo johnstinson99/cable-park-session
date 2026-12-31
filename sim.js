@@ -406,7 +406,7 @@ class Sim {
       if (this.kick && this.loose && !this.exited && !this.landT && !this.free && this.x > -5 && this.x < 0 && Math.abs(i.edge || 0) < .3 && this.pw > .15) { const t = Math.max(.1, -this.x / Math.max(4, this.vx)), m = R.w / 2 - .35, zp = this.z + this.vz * t; if (Math.abs(zp) > m && Math.abs(zp) < m + 1.8) this.vz += clamp((Math.sign(zp) * m - this.z) / t - this.vz, -34 * dt, 34 * dt); }
       /* an easy edge settles onto the line of the rail ahead, where a hard one would carve on past it */
       if (this.loose && !this.kick && this.aim && !this.exited && !this.landT && !this.free && !(i.auto && this.mag) && x_(this) && Math.abs(i.edge || 0) < .74) this.vz += clamp(-9 * this.z - 5 * this.vz - this.edge * 9, -13, 13) * (1 - Math.abs(this.z) / 3.2) * dt;
-      this.phi += (this.edge * lerp(21 + 9 * this.load, 70 + 7 * (this.spry || 0), Math.max(this.dig || 0, smooth(.15, 1, this.spry || 0))) * D - this.phi) * Math.min(1, dt * 7);        // 70 degrees over is 20 off the water this.phiV = 0;
+      this.phi += (this.edge * lerp(21 + 9 * this.load, 70 + 7 * (this.spry || 0), Math.max(this.dig || 0, smooth(.05, .7, this.spry || 0))) * D - this.phi) * Math.min(1, dt * (7 + 11 * (this.spry || 0)));        // 70 degrees over is 20 off the water this.phiV = 0;
       this.chi += (-13 * D - this.chi) * Math.min(1, dt * 6); this.u += (0 - this.u) * Math.min(1, dt * 8); this.tip += (0 - this.tip) * Math.min(1, dt * 8);
       if (popped && R.box === 'poolgap' && !this.free && !this.exited && !this.landT && this.poolJump && this.offClaudia(popped, i)) popped = 0;
       if (R.box === 'poolgap' && !R.bar && !this.exited && !this.free && this.x > -4 && this.x < .4) { const w = this.z * (this.mir || 1), g = w > .5 ? 1 : -1; R.lane = g > 0 ? 1.45 : -.6; if (Math.abs(w) < 2.6 && Math.abs(w - .5) < .85 && !this.load && this.x > -2.6) this.vz += (g * 2.4 * (this.mir || 1) - this.vz) * Math.min(1, 12 * dt); }        // the round rail stands over the up ramp, so he rides up one side of it or the other. Only a jump puts him on it
@@ -622,7 +622,7 @@ if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.ab
     const T = this.t, wat = this.phase === 'water'; this.hitT += dt;
     let h = .66 + .012 * Math.sin(T * 2.3), hinge = 26, r = .44, w = 13;
     const tw = (b - this.lead * seen) * c.shoulders + clamp(this.om * 2.6, -17, 17) + (wat ? 2 * Math.sin(T * 1.4) - 6 * this.edge : 0) + (this.dockY ? 34 * (this.lead || 1) : 0);
-    if (wat) { const q = Math.max(this.dig || 0, this.spry || 0); h -= .03 * Math.abs(this.edge); h += .12 * q; hinge = lerp(20 + 5 * Math.abs(this.edge), 8, q); r = .47 + .10 * q; w = 11; }       // laid out long against the rope in a hard carve
+    if (wat) { const q = Math.max(this.dig || 0, this.spry || 0); h -= .03 * Math.abs(this.edge); h += .12 * q; if (this.spry > 0) h -= .40 * smooth(0, .5, this.spry) * (1 - clamp(Math.abs(this.phi) / 1.0, 0, 1)); hinge = lerp(20 + 5 * Math.abs(this.edge), 8, q); r = .47 + .10 * q; w = 11; }       // laid out long against the rope in a hard carve
     if (this.phase === 'rail') { h = lerp(.56, .53, across) - Math.abs(this.tip) * .2; hinge = lerp(29, lerp(42, 37, back), across); }
     if (this.phase === 'ramp') { const e = smooth(0, .30, this.ext || 0); h = lerp(.52, .95, e); hinge = lerp(27, 6, e); r = .45; w = this.ext ? 26 : 20; }
     if (this.phase === 'air') {                                    // one flowing shape: long off the lip, tucked over the top, legs reaching for the landing
@@ -656,12 +656,14 @@ if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.ab
     /* he banks about the board's own length and trims it nose to tail, whichever way it is pointing */
     const hdg = rot(X, Y, yo), sdw = rot(Z, Y, yo), tilt = v => rot(rot(v, hdg, bp), sdw, this.sl + lift - bc);
     let n = tilt(rot(X, Y, yaw)), up = tilt(Y), t = cross(n, up);
-    const pitch = this.ease('tip', this.tip, 20) + this.nup * (1 - across) + (water ? .52 * Math.sqrt(this.spry || 0) * Math.cos(this.th) : 0); n = rot(n, t, pitch); up = rot(up, t, pitch);
+    const pitch = this.ease('tip', this.tip, 20) + this.nup * (1 - across) + (water ? .52 * Math.sqrt(this.spry || 0) * Math.cos(this.th) : 0); n = rot(n, t, pitch); up = rot(up, t, pitch); let butt = 0;
+    /* the tail butter: however far he is laid over and turned, the end behind him digs in and the other comes up out of the water */
+    if (water && this.spry > 0) { butt = smooth(0, .55, this.spry); const g = Math.cos(this.th) < 0 ? -1 : 1, l = Math.hypot(n[0], n[2]) || 1, ax = [-n[2] / l, 0, n[0] / l], el = Math.asin(clamp(n[1], -1, 1)), a = (g * 24 * D - el) * butt, q = rot(n, ax, a), s = Math.abs(Math.asin(clamp(q[1], -1, 1)) - el - a) < 1e-3 ? 1 : -1; n = rot(n, ax, a * s); up = rot(up, ax, a * s); t = cross(n, up); }
     const gm = this.gk === 'method' ? this.ga : 0; if (gm) { up = rot(up, n, gm * (48 + 14 * this.tk) * D); t = cross(n, up); }
     const gs = this.gk === 'stale' ? this.ga : 0, bk = this.gk === 'method' || !this.gk ? 0 : (this.gk === 'tailg' || this.gk === 'noseg' ? .6 + .4 * this.tk : this.tk) * this.ga, bs = (this.gk === 'indy' || this.gk === 'tailg' ? 1 : -1) * (this.lead0 || 1);   // bk: how far one leg is stretched, bs: which one (+ is the nose end)
     const kickF = gs * (12 + 26 * bk) * D; if (gs) { up = rot(up, n, -kickF); t = cross(n, up); }                 // stalefish: board swings out in front, toes up
     if (bk) { const a = -bs * (gs ? 38 : 28) * D * bk; n = rot(n, t, a); up = rot(up, t, a); }
-    const P = [this.x, this.y + .05 * dg, this.z];
+    const P = [this.x, this.y + .05 * dg + .15 * butt, this.z];
     if (this.phase === 'rail' || this.dockY) { const pt = mad(P, n, this.u); P[1] += this.y - pt[1]; }
     /* a flip turns the whole rider over the tail, about the rope, which runs through the handle at the waist */
     const fa = this.fl, op = this.op, mid = p.h * k_ + .12, c0 = [P[0], P[1] + mid, P[2]], ax = norm(sub([this.xc, CABLE_H, this.cz], c0)), sw = norm(cross(Y, ax)), el0 = Math.asin(clamp(ax[1], -1, 1));   // ax = the line of the rope
@@ -723,7 +725,7 @@ if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.ab
       const v = sub(sh, mad(H, bar, q)), o = len(v) - (B.upper + B.fore) * .985; if (o > 0) H = mad(H, norm(v), o * g);
     }
     let tl = lerpV(free(1), mad(H, bar, .075 * this.gT), this.gL), tr = lerpV(free(-1), mad(H, bar, -.075 * this.gT), this.gR);
-    if (wat && this.spry > .02) { const k = smooth(.1, .9, this.spry), dn = s => { const S = s > 0 ? sL : sR, o = Math.sign(this.phi) || 1; return [S[0] - .22 * k_, .02, S[2] + o * .16 * k_]; }; if (one === 1) tr = lerpV(tr, dn(-1), k); else tl = lerpV(tl, dn(1), k); }        // the tail slide: laid right back on a long front arm, with the other hand trailing in the water
+    if (wat && this.spry > .02) { const k = smooth(.05, .5, this.spry), dn = s => { const S = s > 0 ? sL : sR, o = Math.sign(this.phi) || 1; return [S[0] - .20 * k_, -.05, S[2] + o * .14 * k_]; }; if (one === 1) tr = lerpV(tr, dn(-1), k); else tl = lerpV(tl, dn(1), k); }        // the tail slide: laid right back on a long front arm, with the other hand trailing in the water
     if (gp) { if (gh > 0) tl = lerpV(tl, gp, smooth(0, 1, this.g)); else tr = lerpV(tr, gp, smooth(0, 1, this.g)); }
     const pole = s => add(add(mul(YB, -.8), mul(left, s * .7)), mul(cf, -.35));
     /* hands and elbows glide in the body's own frame, so nothing flips over */
