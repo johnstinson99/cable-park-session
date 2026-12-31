@@ -454,7 +454,7 @@ class Lap extends Sim {
   }
   /* the ground near a fallen rider, turned into his own directions */
   shore() { const w = this.world(), g = ground(w[0], w[1]); if (!g) return null; const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { ...g, nx: g.nx * c + g.nz * s, nz: (-g.nx * s + g.nz * c) * this.mir }; }
-  geo() { const w = this.world(); return [w[0], w[1], this.yaw, this.epoch, this.corner ? this.sc : this.xc + this.s0, 1, this.corner && !this.gate && !this.click ? this.yaw0 : this.yaw, this.corner ? (this.phase === 'dock' && !this.clicked ? 2 : 1) : 0]; }
+  geo() { const w = this.world(); return [w[0], w[1], this.yaw, this.epoch, this.corner ? this.sc : this.cs ?? this.xc + this.s0, 1, this.corner && !this.gate && !this.click ? this.yaw0 : this.yaw, this.corner ? (this.phase === 'dock' && !this.clicked ? 2 : 1) : 0]; }
   /* ---------- a corner: his own heading, the carrier's real path, and whatever the rope makes of it ---------- */
   cornerIn() { const w = this.world(); this.corner = this.next_; this.wp = w; this.sc = this.cs ?? this.xc + this.s0; this.bent = false; this.yr = this.edge * this.mir * 1.15; this.click = 0; this.gate = this.S0 > this.next_.sa - 24 ? 1 : 0; this.slackest = 0; this.yaw0 = this.yaw; this.aim = false; this.cut = null; }
   /* a feature close before a tower: the carrier may be round the pulley while he is still on it, so the rope pulls the way the wire really runs */
