@@ -6,6 +6,7 @@
 const x_ = s => s.x > -26 && s.x < 0 && Math.abs(s.z) < 3.2;
 const D = Math.PI / 180, G = 9.81, M = 80, ROPE = 15, CABLE_H = 9.5, DT = 1 / 120;
 const PUSH = .11;                                      // legs drive for this long before the board leaves
+const manyFlips = window.manyFlips = n => ['', 'single', 'double', 'triple', 'quad'][n] || n + ' times', cap1 = t => t[0].toUpperCase() + t.slice(1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const V = (x, y, z) => [x, y, z], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -119,7 +120,7 @@ const GRABS = { indy: 'Indy', stale: 'Stalefish', method: 'Method', tailg: 'Tail
 function airName(r) {
   const s = r.spin || 0, k = s > 0 ? 'f' + s : s < 0 ? 'b' + -s : '0', x = s ? (s > 0 ? ', frontside ' : ', backside ') + Math.abs(s) : '';
   const N = !r.flips ? { h: { 0: 'Raley', f180: 'Krypt', b180: 'Blind Judge', f360: '313', b360: '315' }, t: { 0: 'Toeside raley', f180: 'Air Krypt' } } : r.front ? { t: { 0: 'Toeside front roll', f180: 'Scarecrow', f360: 'Crow mobe' }, h: { 0: 'Heelside front roll' } } : { t: { 0: 'Toeside backroll', f180: 'Toeside roll to revert', b180: 'Toeside roll to blind', f360: 'Pete Rose', b360: 'Blind Pete' }, h: { 0: 'Heelside backroll', f180: 'Roll to revert', b180: 'Roll to blind', f360: 'Mobius', b360: 'KGB' } };
-  return (r.flips > 1 ? 'Double ' : '') + (N[r.ral][k] || N[r.ral][0] + x);
+  return (r.flips > 1 ? cap1(manyFlips(r.flips)) + ' ' : '') + (N[r.ral][k] || N[r.ral][0] + x);
 }
 /* every grab he held on that jump, in the order he took them */
 /* every grab in the order he did them */
@@ -130,7 +131,7 @@ function nameTrick(r) {
     if (r.ral) return airName(r) + (g ? ' ' + g.toLowerCase() : '');
     if (r.olly) return (r.wall ? 'Tech rail side hit' : 'Ollie') + (n ? (r.spin > 0 ? ' front ' : ' back ') + n + (r.blind ? ' to blind' : '') : '') + (g ? ' ' + g.toLowerCase() : '');
     /* heelside back flip = tantrum, toeside back flip = toeside backroll */
-    const fn = (r.side === 'fs' ? 'Toeside ' : '') + (r.front ? 'front flip' : r.side === 'fs' ? 'backroll' : 'tantrum'), fl = r.flips > 1 ? 'Double ' + fn.toLowerCase() : fn[0].toUpperCase() + fn.slice(1);
+    const fn = (r.side === 'fs' ? 'Toeside ' : '') + (r.front ? 'front flip' : r.side === 'fs' ? 'backroll' : 'tantrum'), fl = r.flips > 1 ? cap1(manyFlips(r.flips)) + ' ' + fn.toLowerCase() : fn[0].toUpperCase() + fn.slice(1);
     if (r.flips) return (g ? g + ' ' : '') + (g ? fl.toLowerCase() : fl) + (sp ? ', ' + sp.toLowerCase() : '');
     return sp ? sp + (g ? ' ' + g.toLowerCase() : '') : g || 'Straight air';
   }
@@ -655,7 +656,7 @@ if (over && (gap < .40 && this.vy <= 1.5 || z < R.w / 2 && gap < 1.4) && Math.ab
     /* he banks about the board's own length and trims it nose to tail, whichever way it is pointing */
     const hdg = rot(X, Y, yo), sdw = rot(Z, Y, yo), tilt = v => rot(rot(v, hdg, bp), sdw, this.sl + lift - bc);
     let n = tilt(rot(X, Y, yaw)), up = tilt(Y), t = cross(n, up);
-    const pitch = this.ease('tip', this.tip, 20) + this.nup * (1 - across) + (water ? .42 * Math.sqrt(this.spry || 0) * Math.cos(this.th) : 0); n = rot(n, t, pitch); up = rot(up, t, pitch);
+    const pitch = this.ease('tip', this.tip, 20) + this.nup * (1 - across) + (water ? .52 * Math.sqrt(this.spry || 0) * Math.cos(this.th) : 0); n = rot(n, t, pitch); up = rot(up, t, pitch);
     const gm = this.gk === 'method' ? this.ga : 0; if (gm) { up = rot(up, n, gm * (48 + 14 * this.tk) * D); t = cross(n, up); }
     const gs = this.gk === 'stale' ? this.ga : 0, bk = this.gk === 'method' || !this.gk ? 0 : (this.gk === 'tailg' || this.gk === 'noseg' ? .6 + .4 * this.tk : this.tk) * this.ga, bs = (this.gk === 'indy' || this.gk === 'tailg' ? 1 : -1) * (this.lead0 || 1);   // bk: how far one leg is stretched, bs: which one (+ is the nose end)
     const kickF = gs * (12 + 26 * bk) * D; if (gs) { up = rot(up, n, -kickF); t = cross(n, up); }                 // stalefish: board swings out in front, toes up
