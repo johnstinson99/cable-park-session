@@ -12,3 +12,11 @@ database_name = "cable-park-layouts"
 database_id = "2f2777fa-5b34-4d59-82a2-fc676491d89f"
 
 # SALT is a secret, made up when it is first installed
+
+[[durable_objects.bindings]]
+name = "LAKE"
+class_name = "Lake"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lake"]

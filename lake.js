@@ -119,7 +119,7 @@ function setPark(p) {
 setPark(ORIGINAL);
 
 /* what lives in the park, set on the park page: p piranhas and s sharks in the pool gap, g whether they breed every lap, b beginners in the water at corner one */
-const LIFE0 = { p: 2, s: 0, g: 1, b: 2 }, LIFE = { ...LIFE0 }, cleanLife = q => { const o = { ...LIFE0 }, top = { p: 64, s: 6, g: 1, b: 6 }; if (Array.isArray(q)) q = { p: q[0], s: q[1], g: q[2], b: q[3] }; if (q && typeof q === 'object') for (const k in top) if (Number.isInteger(q[k]) && q[k] >= 0 && q[k] <= top[k]) o[k] = q[k]; return o; }, setLife = q => Object.assign(LIFE, cleanLife(q));
+const LIFE0 = { p: 2, s: 0, g: 1, b: 1 }, LIFE = { ...LIFE0 }, cleanLife = q => { const o = { ...LIFE0 }, top = { p: 64, s: 6, g: 1, b: 6 }; if (Array.isArray(q)) q = { p: q[0], s: q[1], g: q[2], b: q[3] }; if (q && typeof q === 'object') for (const k in top) if (Number.isInteger(q[k]) && q[k] >= 0 && q[k] <= top[k]) o[k] = q[k]; return o; }, setLife = q => Object.assign(LIFE, cleanLife(q));
 /* where they fell: metres past corner one's pulley along the way in, and to the right of it. SWIM: how fast they make for the umbrella */
 const FELL = [[-6.6, .2], [3.2, -11.8], [-27, 8.5], [14, -8], [-17, -1.4], [6.5, -2.6]], SWIM = .30;
 /* somebody out of his depth: chin up, arms going, legs trailing, his board adrift behind him. flat: laid out along the water, for a crash */
@@ -195,7 +195,7 @@ class Lap extends Sim {
   /* carving at the side kicker but cutting across in front of it: the middle of the Claudia is still there, and he rides up onto it */
   intoDeck() {
     const c = this.cl; if (!c || c.tech || c.from !== 'side' || c.done || this.onS || this.corner || this.phase !== 'water' && !(this.phase === 'air' && this.vy < 0)) return; const X = this.x + this.s0 - c.s0, w = (this.z + this.zf) * this.mir - c.o, a = this.outBy(c, w); if (X < .1 || X > 15.4 || a > .02 || this.phase === 'air' && this.exited) return; const h = this.top_(c, X, Math.min(a, 0)); if (h == null || this.y > h) return;
-    const y = this.y, v = this.vx, vz = this.vz; this.cl = null; this.onS = false; this.setFeature({ ...c.f, s0: c.s0 }, this.lane); this.aim = true; this.free = false; this.vx = v; this.vz = vz; this.y = y; if (h - y > .95) { this.phase = 'water'; this.bail('You rode into the side of it. Line up with the ramp, or let go of Space to jump on.'); } else this.lock(0, h);
+    const y = this.y, v = this.vx, vz = this.vz; this.cl = null; this.onS = false; this.setFeature({ ...(c.f || STATIONS[c.id]), s0: c.s0 }, this.lane); this.aim = true; this.free = false; this.vx = v; this.vz = vz; this.y = y; if (h - y > .95) { this.phase = 'water'; this.bail('You rode into the side of it. Line up with the ramp, or let go of Space to jump on.'); } else this.lock(0, h);
   }
   /* popping on the up ramp: off he goes, over the flat, with the down ramp to land on */
   offClaudia(pop, i) {
