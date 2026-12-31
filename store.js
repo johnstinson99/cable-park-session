@@ -1,7 +1,7 @@
 /* Layouts beyond this browser. In Claude they are kept with the game: the default, which only its owner can change, everybody's shared ones, and a private copy of your own that follows you from device to device.
-   On a site of its own there is no server, so a shared layout travels in a link, and to the friends in your ride. */
+   On a site of its own they are kept in a small database (server/worker.js), under a random key that this browser makes up. With no database, or when it cannot be reached, a shared layout still travels in a link, and to the friends in your ride. */
 (function (root) {
-  const { Lake } = root, SITE = 'https://johnstinson99.github.io/cable-park-session/';
+  const { Lake } = root, SITE = 'https://johnstinson99.github.io/cable-park-session/', API = root.LAYOUT_API || '';
   const plain = q => ({ n: String(q.n || '').slice(0, 30), p: q.p.map(f => f.d ? { c: f.c, w: f.w, s: f.s, d: f.d } : { c: f.c, w: f.w, s: f.s }), l: Object.values(Lake.cleanLife(q.l)) });
   /* anything can come in from outside, so only a proper park gets through */
   const check = q => { if (!q || typeof q !== 'object') return null; const p = Array.isArray(q.p) ? Lake.cleanPark(q.p.slice(0, 40)) : null, n = String(q.n ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 30); return p && n ? { n, p, l: Object.values(Lake.cleanLife(q.l)) } : null; };
@@ -13,13 +13,32 @@
   /* what friends in the same ride are sharing: [{ by, l: [codes] }] */
   S.hear = list => { const k = JSON.stringify(list); if (k === S.heard) return; S.heard = k; S.friends = list.flatMap(q => (Array.isArray(q.l) ? q.l : []).slice(0, 6).map(dec).filter(Boolean).map(z => ({ ...z, by: String(q.by || '').slice(0, 12) }))); tell('shared'); };
   S.all = () => S.cloud ? S.others : S.friends;
+  const later = (l, b, w) => ({ by: String(b || '').slice(0, 12), list: l.map(q => ({ ...plain(q), ...(q.s ? { s: 1 } : {}) })), now: w ? plain(w) : null });
+  let put = null;        // how mine are kept, wherever this is
   /* mine: every layout saved here, those marked s being shared. by: the rider's name */
-  S.save = (mine, by, now) => { mineNow = [mine, by, now]; if (!db || !id) return; clearTimeout(wait); wait = setTimeout(async () => { const [l, b, w] = mineNow; try { await db.doc(`data/users/${id}/layouts`).set({ list: l.map(q => ({ ...plain(q), ...(q.s ? { s: 1 } : {}) })), now: w ? plain(w) : null }); const sh = l.filter(q => q.s).map(plain), d = db.doc('layouts/' + id); if (sh.length) { await d.set({ by: String(b || '').slice(0, 12), list: sh }); S.sent = true; } else if (S.sent) { await d.delete(); S.sent = false; } S.fault = ''; } catch (e) { S.fault = 'Saved in this browser, but it could not be shared.'; tell('shared'); } }, 500); };
+  S.save = (mine, by, now) => { mineNow = later(mine, by, now); if (!put) return; clearTimeout(wait); wait = setTimeout(async () => { const was = S.fault; try { await put(mineNow); S.fault = ''; } catch (e) { S.fault = 'Saved in this browser, but the online copy could not be updated. It will be tried again next time.'; } if (S.fault !== was) tell('shared'); }, 500); };
+  const claudePut = async v => { await db.doc(`data/users/${id}/layouts`).set({ list: v.list, now: v.now }); const sh = v.list.filter(q => q.s).map(plain), d = db.doc('layouts/' + id); if (sh.length) { await d.set({ by: v.by, list: sh }); S.sent = true; } else if (S.sent) { await d.delete(); S.sent = false; } };
+  /* ---------- the database, on a site of its own ---------- */
+  const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (x) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (x) { return false; } } }, HEX = /^[0-9a-f]{40}$/;
+  let key = HEX.test(ls.get('wake-key')) ? ls.get('wake-key') : '', okey = ls.get('wake-owner'); const makeKey = () => { if (!key) { key = Array.from(crypto.getRandomValues(new Uint8Array(20)), v => v.toString(16).padStart(2, '0')).join(''); ls.set('wake-key', key); } };
+  /* two private links: one brings your own layouts to another device, the other says that you are the owner. Each is taken out of the address at once */
+  if (root.WebRoom) { const m = /^#(device|owner)-([\w-]{20,80})$/.exec(location.hash); if (m) { if (m[1] === 'device' && HEX.test(m[2])) { key = m[2]; ls.set('wake-key', key); } if (m[1] === 'owner') { okey = m[2]; ls.set('wake-owner', okey); } history.replaceState(null, '', location.pathname + location.search); } }
+  const call = async (path, method = 'GET', body) => { const r = await fetch(API + path, { method, headers: { ...(key ? { authorization: 'Bearer ' + key } : {}), ...(okey ? { 'x-owner': okey } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(12000) }); if (!r.ok) throw Error('layouts ' + r.status); return r.json(); };
+  const look = async () => { const r = await fetch(API + '/layouts', { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw Error('layouts ' + r.status); const v = await r.json(); S.others = (Array.isArray(v.shared) ? v.shared : []).filter(q => q.id !== id).map(q => { const c = check(q); return c && { ...c, by: String(q.by || '').slice(0, 12), id: String(q.id) }; }).filter(Boolean); const q = check(v.def); if (q) { S.def = q; tell('default'); } tell('shared'); };
+  S.web = async h => {
+    try { const [m] = await Promise.all([call('/me'), look()]); id = m.id; S.owner = !!m.owner; S.cloud = true; S.others = S.others.filter(q => q.id !== id); let last = m.list ? JSON.stringify(later(m.list.map(q => { const c = check(q); return c && q.s ? { ...c, s: 1 } : c; }).filter(Boolean)).list) : ''; put = async v => { const t = JSON.stringify(v.list) ; if (!v.list.length && !key || t === last) return; const first = !key; makeKey(); await call('/me', 'PUT', v); last = t; if (first) id = (await call('/me')).id; };
+      h.merge((m.list || []).map(q => { const c = check(q); return c && q.s ? { ...c, s: 1 } : c; }).filter(Boolean)); tell('ready');
+      setInterval(() => { if (!document.hidden && h.open()) look().catch(() => {}); }, 30000);
+    } catch (e) { console.warn('layout store', e); S.tries = (S.tries || 0) + 1; setTimeout(() => S.web(h), S.tries < 3 ? 6000 : 60000); }
+  };
+  S.device = () => { if (!root.WebRoom || !S.cloud || !key) return ''; return location.origin + location.pathname + '#device-' + key; };
+  S.canRemove = q => S.owner && !!(q && q.id) && !!root.WebRoom;
+  S.remove = async q => { try { await call('/shared/' + encodeURIComponent(q.id) + '/' + encodeURIComponent(q.n), 'DELETE'); S.others = S.others.filter(z => z !== q); tell('shared'); return true; } catch (e) { return false; } };
   /* only the owner gets this far, and the store itself refuses anybody else */
-  S.setDefault = async q => { if (!db || !S.owner) return false; try { await db.doc('park/default').set(plain({ ...q, n: Lake.TITLE })); return true; } catch (e) { return false; } };
+  S.setDefault = async q => { if (!S.owner) return false; try { const v = plain({ ...q, n: Lake.TITLE }); if (db) await db.doc('park/default').set(v); else await call('/default', 'PUT', v); return true; } catch (e) { return false; } };
   S.start = async h => {
-    if (root.WebRoom || !root.claude?.use) return; try {
-      const [d, u] = await Promise.all([root.claude.use('db'), root.claude.use('user')]); if (!d) return; db = d; id = u ? await u.id() : null; S.owner = u ? await u.isOwner() : false; S.cloud = true;
+    if (root.WebRoom) { if (API) S.web(h); return; } if (!root.claude?.use) return; try {
+      const [d, u] = await Promise.all([root.claude.use('db'), root.claude.use('user')]); if (!d) return; db = d; id = u ? await u.id() : null; S.owner = u ? await u.isOwner() : false; S.cloud = true; if (id) put = claudePut;
       db.doc('park/default').onSnapshot(s => { const q = s.exists && check(s.data()); if (q) { S.def = q; tell('default'); } }, () => {});
       db.collection('layouts').onSnapshot(s => { S.others = s.docs.filter(x => x.id !== id).flatMap(x => { const v = x.data(); return (Array.isArray(v.list) ? v.list : []).slice(0, 30).map(check).filter(Boolean).map(z => ({ ...z, by: String(v.by ?? '').slice(0, 12) })); }); if (s.docs.some(x => x.id === id)) S.sent = true; tell('shared'); }, () => {});
       if (id) { const s = await db.doc(`data/users/${id}/layouts`).get(); if (s.exists || !s.metadata?.fromCache) { const l = s.exists ? (s.data().list || []) : []; h.merge(l.map(q => { const c = check(q); return c && q.s ? { ...c, s: 1 } : c; }).filter(Boolean)); } }

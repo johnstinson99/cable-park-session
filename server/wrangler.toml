@@ -1,0 +1,14 @@
+name = "cable-park-layouts"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[vars]
+OWNER_HASH = "bba1cbae942636d2ba69f6c2994d82ef64045917949efb1077b5a4a3bf84a29f"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cable-park-layouts"
+database_id = "2f2777fa-5b34-4d59-82a2-fc676491d89f"
+
+# SALT is a secret, made up when it is first installed
