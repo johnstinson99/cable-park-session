@@ -8,12 +8,17 @@
      DELETE /shared/:id/:n  owner only: take down somebody's shared layout, for good
      DELETE /rider/:id/:n   the same for a shared rider
    Riders travel with the layouts: a list called riders in each answer, and in what is saved. A game that sends none leaves them as they are.
+     GET /scores/:layout   the best score of each player on one layout, and how I stand
+     PUT /score            { lay, n, v, g }: my best there. g is how it was ridden, for others to race against; only the top ten keep theirs
+     GET /ghost/:layout/:who  how somebody in the top ten rode it
+     DELETE /score/:layout/:who  owner only
      PUT /vote             { id, n, on }: my upvote for somebody's shared layout, or taking it back
      GET /rides            rides together that have been given a name and are open now
      PUT /ride             say that one is open: { code, name, n, left, full, k }. k is made up by the page that holds the ride, so that nobody else can rename it. No name takes it off the list. It drops off by itself a minute after the last word from it
      GET /along/:layout    a WebSocket: everybody riding the same layout just now sees the others. layout is a hash of its features. Nothing is kept, and nobody is told where anybody else is connecting from
      GET /room/:code       a WebSocket: friends riding together, by the code in their link, whatever network each of them is on */
 const ORIGINS = ['https://johnstinson99.github.io'], TITLE = 'plastic playground jan 2027', DAY = 864e5, SAVES = 300, BIG = 90000, BEATS = 4000, FRESH = 55000;
+const LAY = /^[0-9a-f]{32}$/, GHOST = /^[A-Za-z0-9+/=]{20,1200}\.[A-Za-z0-9+/=]{100,160000}$/;
 const hex = b => [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join(''), hash = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
 const same = async (a, h) => typeof a === 'string' && a.length > 20 && /^[0-9a-f]{64}$/.test(h || '') && (await hash(a)) === h;
 const text = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
@@ -43,16 +48,27 @@ export default {
       }
       const key = (req.headers.get('authorization') || '').replace(/^Bearer /, ''), id = /^[0-9a-f]{40}$/.test(key) ? (await hash(key)).slice(0, 24) : '';
       if (M === 'GET' && path[0] === 'me') { const r = id ? await D.prepare('SELECT data FROM riders WHERE id = ?').bind(id).first() : null, c = id ? await D.prepare('SELECT data FROM crew WHERE id = ?').bind(id).first() : null; const v = id ? (await D.prepare('SELECT id, n FROM votes WHERE who = ? LIMIT 500').bind(id).all()).results.map(q => [q.id, q.n]) : []; return say({ id, owner: await owner(), list: r ? JSON.parse(r.data) : null, riders: c ? JSON.parse(c.data) : null, votes: v }); }
+      const standing = async lay => { const r = id ? await D.prepare('SELECT v, at, n FROM scores WHERE lay = ? AND who = ?').bind(lay, id).first() : null; return { me: r ? { v: r.v, n: r.n, rank: 1 + (await D.prepare('SELECT COUNT(*) AS c FROM scores WHERE lay = ? AND (v > ? OR v = ? AND at < ?)').bind(lay, r.v, r.v, r.at).first()).c } : null }; };
+      if (M === 'GET' && path[0] === 'scores') { if (!LAY.test(path[1] || '')) return no(400, 'no such layout'); const q = await D.prepare('SELECT s.who, s.n, s.v, g.who IS NOT NULL AS g FROM scores s LEFT JOIN ghosts g ON g.lay = s.lay AND g.who = s.who WHERE s.lay = ? ORDER BY s.v DESC, s.at LIMIT 20').bind(path[1]).all(); return say({ top: q.results.map(r => ({ id: r.who, n: r.n, v: r.v, g: !!r.g })), ...(await standing(path[1])) }); }
+      if (M === 'GET' && path[0] === 'ghost') { const r = LAY.test(path[1] || '') && await D.prepare('SELECT data FROM ghosts WHERE lay = ? AND who = ?').bind(path[1], String(path[2] || '')).first(); return r ? say({ g: r.data }) : no(404, 'no ghost'); }
       if (M === 'GET' && path[0] === 'rides') { const q = await D.prepare("SELECT code, name, n, secs, full, at FROM rides WHERE at > ? ORDER BY at DESC LIMIT 40").bind(now - FRESH).all(); return say({ rides: q.results.map(r => ({ code: r.code, name: r.name, n: r.n, left: r.secs ? Math.max(1, Math.round(r.secs - (now - r.at) / 1000)) : 0, full: !!r.full })) }); }
       if (M !== 'PUT' && M !== 'DELETE') return no(404, 'nothing here');
       /* so that no one visitor can fill the place up. Word of an open ride is counted apart from saves, as it comes every half minute */
       const beat = M === 'PUT' && path[0] === 'ride', day = Math.floor(now / DAY), who = (beat ? 'r' : '') + (await hash(`${env.SALT || ''}|${day}|${req.headers.get('cf-connecting-ip') || ''}`)).slice(0, 23), h = await D.prepare('INSERT INTO hits (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = n + 1 RETURNING n').bind(day, who).first();
       if (h.n > (beat ? BEATS : SAVES)) return no(429, 'too many saves today'); if (h.n === 1) await D.prepare('DELETE FROM hits WHERE day < ?').bind(day - 1).run();
-      let body = null; if (M === 'PUT') { const t = await req.text(); if (t.length > BIG) return no(413, 'too big'); try { body = JSON.parse(t); } catch (e) { return no(400, 'not understood'); } }
+      let body = null; if (M === 'PUT') { const t = await req.text(); if (t.length > (path[0] === 'score' ? 2 * BIG : BIG)) return no(413, 'too big'); try { body = JSON.parse(t); } catch (e) { return no(400, 'not understood'); } }
       if (beat) {
         const b = body || {}, num = (v, m) => Number.isInteger(v) && v >= 0 && v <= m ? v : 0, name = text(b.name, 20); if (!/^[A-Z2-9]{6}$/.test(b.code) || typeof b.k !== 'string' || !/^[0-9a-f]{20,64}$/.test(b.k)) return no(400, 'not a ride'); const k = (await hash(b.k)).slice(0, 24);
         if (!name) await D.prepare('DELETE FROM rides WHERE code = ? AND k = ?').bind(b.code, k).run(); else await D.batch([D.prepare('INSERT INTO rides (code, name, n, secs, full, k, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (code) DO UPDATE SET name = excluded.name, n = excluded.n, secs = excluded.secs, full = excluded.full, k = excluded.k, at = excluded.at WHERE rides.k = excluded.k OR rides.at < excluded.at - 60000').bind(b.code, name, num(b.n, 9), num(b.left, 999), b.full ? 1 : 0, k, now), D.prepare('DELETE FROM rides WHERE at < ?').bind(now - 3600000)]);
         return say({ ok: true });
+      }
+      /* scores: one for each player on each layout, and it only ever goes up */
+      if (M === 'PUT' && path[0] === 'score') {
+        if (!id) return no(401, 'no key'); const b = body || {}, n = text(b.n, 12); if (!LAY.test(b.lay) || !n || !Number.isInteger(b.v) || b.v < 10 || b.v > 2e6) return no(400, 'not a score'); if (b.g != null && (typeof b.g !== 'string' || !GHOST.test(b.g))) return no(400, 'not a ghost');
+        const was = await D.prepare('SELECT v FROM scores WHERE lay = ? AND who = ?').bind(b.lay, id).first(), up = !was || b.v > was.v;
+        if (up) { await D.prepare('INSERT INTO scores (lay, who, n, v, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (lay, who) DO UPDATE SET n = excluded.n, v = excluded.v, at = excluded.at').bind(b.lay, id, n, b.v, now).run();
+          await D.batch([b.g ? D.prepare('INSERT INTO ghosts (lay, who, data) VALUES (?, ?, ?) ON CONFLICT (lay, who) DO UPDATE SET data = excluded.data').bind(b.lay, id, b.g) : D.prepare('DELETE FROM ghosts WHERE lay = ? AND who = ?').bind(b.lay, id), D.prepare('DELETE FROM ghosts WHERE lay = ? AND who NOT IN (SELECT who FROM scores WHERE lay = ? ORDER BY v DESC, at LIMIT 10)').bind(b.lay, b.lay)]); }
+        return say({ ok: true, ...(await standing(b.lay)) });
       }
       /* one upvote from each player for each shared layout, never for one's own. on: false takes it back */
       if (M === 'PUT' && path[0] === 'vote') {
@@ -74,6 +90,7 @@ export default {
       if (M === 'PUT' && path[0] === 'default') { const v = layout(body); if (!v) return no(400, 'not a layout'); await D.prepare("INSERT INTO park (k, data, at) VALUES ('default', ?, ?) ON CONFLICT (k) DO UPDATE SET data = excluded.data, at = excluded.at").bind(JSON.stringify(v), now).run(); return say({ ok: true }); }
       if (M === 'DELETE' && path[0] === 'shared' && path.length === 3) { const a = [path[1], path[2].toLowerCase()]; await D.batch([D.prepare('DELETE FROM shared WHERE id = ? AND n = ?').bind(...a), D.prepare('INSERT OR IGNORE INTO removed (id, n) VALUES (?, ?)').bind(...a)]); return say({ ok: true }); }
       if (M === 'DELETE' && path[0] === 'rider' && path.length === 3) { const n = path[2].toLowerCase(); await D.batch([D.prepare('DELETE FROM crewshared WHERE id = ? AND n = ?').bind(path[1], n), D.prepare('INSERT OR IGNORE INTO removed (id, n) VALUES (?, ?)').bind(path[1], 'rider:' + n)]); return say({ ok: true }); }
+      if (M === 'DELETE' && path[0] === 'score' && path.length === 3) { await D.batch([D.prepare('DELETE FROM scores WHERE lay = ? AND who = ?').bind(path[1], path[2]), D.prepare('DELETE FROM ghosts WHERE lay = ? AND who = ?').bind(path[1], path[2])]); return say({ ok: true }); }
       return no(404, 'nothing here');
     } catch (e) { console.error(e); return no(500, 'something went wrong'); }
   }
