@@ -16,6 +16,13 @@
   "games",
   "sports"
  ],
+ "prefer_related_applications": false,
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://johnstinson99.github.io/cable-park-session/manifest.webmanifest"
+  }
+ ],
  "icons": [
   {
    "src": "icon-192.png",
